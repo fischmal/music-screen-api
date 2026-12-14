@@ -293,7 +293,7 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
         # Store the images as attributes to preserve scope for Tk
         self.album_image = resize_image(image, self.SCREEN_W)
         if self.overlay_text:
-            self.thumb_image = resize_image(image, self.SCREEN_W)
+            self.thumb_image = self.album_image
             self.label_albumart_detail.place(relx=0.5, rely=0.5, anchor=tk.CENTER)
         else:
             self.thumb_image = resize_image(image, self.THUMB_W)
