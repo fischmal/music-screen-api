@@ -5,7 +5,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from text_layout import fit_text
+from text_layout import fit_details, fit_text
 
 
 class Font:
@@ -53,6 +53,32 @@ class LayoutTests(unittest.TestCase):
         self.assertTrue(self.fit("W" * 4096).endswith("…"))
 
 
+    def test_inline_keeps_duplicate_album(self):
+        artist, album = Font(), Font()
+        self.assertEqual(fit_details("Justice", "Flower In A Hurricane", artist, album, 680),
+                         ("Justice", " • Flower In A Hurricane", True))
+        self.assertEqual((artist.pixels, album.pixels), (32, 28))
+
+    def test_album_moves_before_artist_shrinks(self):
+        artist, album = Font(), Font()
+        name = "Tyler, The Creator"
+        record = "CALL ME IF YOU GET LOST"
+        self.assertEqual(fit_details(name, record, artist, album, 500), (name, record, False))
+        self.assertEqual(artist.pixels, 32)
+
+    def test_guest_and_long_album(self):
+        artist, album = Font(), Font()
+        name, record, inline = fit_details("A Long Artist Name feat. Guest Artist",
+                                           "W" * 500, artist, album, 300)
+        self.assertFalse(inline)
+        self.assertIn("\nfeat. Guest", name)
+        self.assertTrue(record.endswith("…"))
+        self.assertLessEqual(album.measure(record), 300)
+
+    def test_album_only(self):
+        self.assertEqual(fit_details(None, " Live ", Font(), Font(), 680), ("", "Live", False))
+
+
 @unittest.skipUnless(os.getenv("SONOS_TEST_TK") == "1", "requires virtual X server")
 class TkLayoutTests(unittest.TestCase):
     def test_display(self):
@@ -67,6 +93,7 @@ class TkLayoutTests(unittest.TestCase):
             display.overlay_text = overlay
             for title, artist, album in [
                 ("2 Nicos", "K.I.Z", "Rap über Hass"),
+                ("Only God Knows", "Young Fathers", "Only God Knows"),
                 ("egoFM", "egoFM", None),
                 ("Back in Love", "Suki Waterhouse", None),
                 ("Very long title " * 8, "An artist feat. Another Artist", "Live " * 12),
@@ -78,6 +105,11 @@ class TkLayoutTests(unittest.TestCase):
                 track, detail = display.label_track, display.label_detail
                 self.assertEqual(display.root.winfo_width(), 720)
                 self.assertEqual(bool(detail.winfo_ismapped()), title != "egoFM")
+                lowest = detail if detail.winfo_ismapped() else track
+                self.assertEqual(lowest.winfo_y() + lowest.winfo_height(), 710)
+                self.assertEqual(bool(display.label_album.winfo_ismapped()), bool(album))
+                if title == "Only God Knows":
+                    self.assertIn(title, display.label_album.cget("text"))
                 if detail.winfo_ismapped():
                     self.assertLessEqual(track.winfo_y() + track.winfo_height(), detail.winfo_y())
                 for label in (track, detail):

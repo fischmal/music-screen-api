@@ -8,7 +8,7 @@ from tkinter import Y, font as tkFont
 from PIL import ImageTk
 
 from hyperpixel_backlight import Backlight
-from text_layout import fit_text
+from text_layout import fit_details, fit_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -87,7 +87,6 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
         self.curtain_frame.grid(row=0, column=0, sticky="news")
 
         self.track_name = tk.StringVar()
-        self.detail_text = tk.StringVar()
         self.play_state_text = tk.StringVar()
 
         self.track_font = tkFont.Font(family=self.use_font_family, size=-38)
@@ -120,15 +119,11 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
             wraplength=0,
             justify="center",
         )
-        self.label_detail = tk.Label(
-            self.detail_frame,
-            textvariable=self.detail_text,
-            font=self.detail_font,
-            fg="white",
-            bg="black",
-            wraplength=0,
-            justify="center",
-        )
+        self.album_font = tkFont.Font(family=self.use_font_family, size=-28)
+        self.label_detail = tk.Frame(self.detail_frame, bg="black")
+        style = dict(bg="black", borderwidth=0, padx=0, pady=0, highlightthickness=0)
+        self.label_artist = tk.Label(self.label_detail, font=self.detail_font, fg="white", **style)
+        self.label_album = tk.Label(self.label_detail, font=self.album_font, fg="#d0d0d0", **style)
         self.label_play_state = tk.Label(
             self.detail_frame,
             textvariable=self.play_state_text,
@@ -219,17 +214,12 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
 
         display_trackname = sonos_data.trackname or sonos_data.station
 
-        detail_text = ""
+        artist = album = None
         play_state_text = ""
-
         if self.show_artist_and_album:
-            detail_prefix = None
-            detail_suffix = sonos_data.album or None
-
+            album = sonos_data.album
             if sonos_data.artist != display_trackname:
-                detail_prefix = sonos_data.artist
-
-            detail_text = " • ".join(filter(None, [detail_prefix, detail_suffix]))
+                artist = sonos_data.artist
 
         if self.show_play_state:
             play_state_volume = sonos_data.volume or None
@@ -248,19 +238,30 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
             play_state_text = " • ".join(filter(None, [play_state_volume_text, play_state_shuffle_text, play_state_repeat_text, play_state_crossfade_text]))
 
         width = self.SCREEN_W - 40
-        detail_text = fit_text(detail_text, self.detail_font, width, (32, 30, 28, 26, 24))
+        artist, album, inline = fit_details(artist, album, self.detail_font, self.album_font, width)
+        has_details = bool(artist or album)
         display_trackname = fit_text(
             display_trackname, self.track_font, width,
-            (38, 36, 34, 32, 30) if detail_text else (50, 44, 38, 34, 30)
+            (38, 36, 34, 32, 30) if has_details else (50, 44, 38, 34, 30)
         )
         self.label_track.configure(font=self.track_font)
         self.track_name.set(display_trackname)
-        self.detail_text.set(detail_text)
         self.label_track.pack_forget()
         self.label_detail.pack_forget()
-        if detail_text:
-            self.label_detail.pack(side=tk.BOTTOM, padx=4, pady=2)
-        self.label_track.pack(side=tk.BOTTOM, padx=4, pady=2)
+        # Measure children directly. Tk propagates frame sizes only when idle.
+        heights = []
+        for label, value in ((self.label_artist, artist), (self.label_album, album)):
+            label.pack_forget()
+            label.configure(text=value)
+            if value:
+                label.pack(side=tk.LEFT if inline else tk.TOP)
+                heights.append(label.winfo_reqheight())
+        bottom = 10
+        text_height = self.label_track.winfo_reqheight() + 2 + bottom
+        if has_details:
+            self.label_detail.pack(side=tk.BOTTOM, padx=4, pady=(2, bottom))
+            text_height += (max(heights) if inline else sum(heights)) + 4
+        self.label_track.pack(side=tk.BOTTOM, padx=4, pady=(2, 2 if has_details else bottom))
 
         # Store the images as attributes to preserve scope for Tk
         self.album_image = resize_image(image, self.SCREEN_W)
@@ -269,9 +270,6 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
             self.label_albumart_detail.place(relx=0.5, rely=0.5, anchor=tk.CENTER)
         else:
             self.root.update_idletasks()
-            text_height = self.label_track.winfo_reqheight() + 4
-            if detail_text:
-                text_height += self.label_detail.winfo_reqheight() + 4
             self.THUMB_W = self.THUMB_H = max(1, self.SCREEN_H - text_height - 8)
             self.thumb_image = resize_image(image, self.THUMB_W)
             self.label_albumart_detail.place(relx=0.5, y=self.THUMB_H / 2, anchor=tk.CENTER)
@@ -292,7 +290,7 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
             self.label_play_state.pack(side=tk.TOP, padx=4, pady=2)
             self.label_play_state.configure(font=self.play_state_font)
 
-        if not self.show_spotify_code or code_image == None  or detail_text == "":
+        if not self.show_spotify_code or code_image == None  or not has_details:
             self.label_spotify_code.destroy()
             self.label_spotify_code_detail.destroy()
         else:

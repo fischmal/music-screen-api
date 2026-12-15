@@ -74,3 +74,23 @@ def fit_text(text, font, width, sizes):
     if split:
         return " ".join(words[:split]) + "\n" + _shorten(" ".join(words[split:]), fits)
     return _shorten(content, fits)
+
+
+def fit_details(artist, album, artist_font, album_font, width):
+    """Keep the artist large. Return artist, album and whether to share a row."""
+    artist = fit_text(artist, artist_font, width, (32, 30, 28, 26, 24))
+    album = " ".join((album or "").split())
+    if not album:
+        return artist, "", False
+    if len(album) > 512:
+        album = album[:511] + "…"
+    album_font.configure(size=-28)
+    if not artist:
+        return "", fit_text(album, album_font, width, (28, 26, 24)), False
+    if "\n" not in artist and artist_font.measure(artist) + album_font.measure(" • " + album) <= width:
+        return artist, " • " + album, True
+    for size in (28, 26, 24):
+        album_font.configure(size=-size)
+        if album_font.measure(album) <= width:
+            return artist, album, False
+    return artist, _shorten(album, lambda value: album_font.measure(value) <= width), False
