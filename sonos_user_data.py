@@ -65,7 +65,7 @@ class SonosData():
             return self._speaker_uri
 
         next_track_art = json_data['nextTrack'].get("absoluteAlbumArtUri", "")
-        match = re.search("(^https?:\/\/.*:1400)\/getaa\?.*", next_track_art)
+        match = re.search(r"(^https?:\/\/.*:1400)\/getaa\?.*", next_track_art)
         if match:
             self._speaker_uri = match.group(1)
             _LOGGER.debug("URL for %s found: %s", self.room, self._speaker_uri)

@@ -1,56 +1,51 @@
-"""
-Support class to control the backlight power on a HyperPixel display.
-"""
+"""Use the HyperPixel kernel driver, or BCM 19 on legacy installations."""
 import logging
-import os
+from pathlib import Path
 
 _LOGGER = logging.getLogger(__name__)
-
-try:
-    import RPi.GPIO as GPIO
-except ImportError:
-    GPIO = None
-
-
 BACKLIGHT_PIN = 19
+BACKLIGHT_DIR = Path("/sys/class/backlight/backlight")
 
 
-class Backlight():
-
+class Backlight:
     def __init__(self, initial_value=False):
-        """Initialize the backlight instance."""
         self.power = None
-
-        if not GPIO:
-            self.active = False
-            _LOGGER.error("Backlight control not available, please ensure RPi.GPIO python3 package is installed")
-            return
-
-        GPIO.setwarnings(False)
-        try:
-            GPIO.setmode(GPIO.BCM)
-            GPIO.setup(BACKLIGHT_PIN, GPIO.OUT)
-            self.active = True
-        except RuntimeError:
-            self.active = False
-            username = os.environ.get('USER')
-            _LOGGER.error("Backlight control not available, please ensure '%s' is part of group 'gpio'.", username)
-            _LOGGER.error("  To add user to group: `sudo gpasswd -a %s gpio`", username)
+        self.gpio = None
+        self.brightness = BACKLIGHT_DIR / "brightness"
+        if BACKLIGHT_DIR.exists():
+            # Never take over the kernel driver's GPIO on a permission error.
+            self.level = int((BACKLIGHT_DIR / "max_brightness").read_text())
+            if self.level < 1:
+                raise ValueError("Invalid HyperPixel max_brightness")
+            _LOGGER.info("Backlight: sysfs (%s)", self.brightness)
         else:
-            self.set_power(initial_value)
+            try:
+                import RPi.GPIO as GPIO
+                GPIO.setmode(GPIO.BCM)
+                GPIO.setup(BACKLIGHT_PIN, GPIO.OUT)
+            except (ImportError, RuntimeError, OSError):
+                _LOGGER.warning("No backlight control available", exc_info=True)
+                return
+            self.gpio = GPIO
+            _LOGGER.info("Backlight: legacy GPIO %d", BACKLIGHT_PIN)
+        self.set_power(initial_value)
 
     def set_power(self, new_state):
-        """Control the backlight power of the HyperPixel display."""
-        if not self.active:
+        if self.power == new_state:
             return
-
-        if new_state is False and self.power:
-            _LOGGER.debug("Going idle, turning backlight off")
+        if self.gpio is not None:
+            self.gpio.output(BACKLIGHT_PIN, new_state)
+        elif hasattr(self, "level"):
+            self.brightness.write_text(f"{self.level if new_state else 0}\n")
+        else:
+            return
         self.power = new_state
-        GPIO.output(BACKLIGHT_PIN, new_state)
+        _LOGGER.debug("Backlight power: %s", new_state)
 
     def cleanup(self):
-        """Return the GPIO setup to initial state."""
-        if self.active:
-            GPIO.output(BACKLIGHT_PIN, True)
-            GPIO.cleanup()
+        """Leave the desktop visible after a service stop."""
+        try:
+            self.set_power(True)
+        finally:
+            if self.gpio is not None:
+                self.gpio.cleanup(BACKLIGHT_PIN)

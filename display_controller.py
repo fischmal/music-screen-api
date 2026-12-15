@@ -53,8 +53,6 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
         self.timeout_future = None
         self.is_showing = False
 
-        self.backlight = Backlight()
-
         try:
             self.root = tk.Tk()
         except tk.TclError:
@@ -162,6 +160,7 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
 
         self.root.attributes("-fullscreen", True)
         self.root.update()
+        self.backlight = Backlight()
 
     def show_album(self, show_details=None, detail_timeout=None):
         """Show album with optional detail display and timeout."""
@@ -190,7 +189,7 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
         if self.timeout_future:
             self.timeout_future.cancel()
             self.timeout_future = None
-            self.show_album(show_details=False)
+            self.album_frame.lift()
 
         self.is_showing = False
         self.backlight.set_power(False)
