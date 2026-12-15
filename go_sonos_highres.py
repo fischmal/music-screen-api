@@ -13,7 +13,7 @@ import time
 from io import BytesIO
 
 from aiohttp import ClientError, ClientSession
-from PIL import Image, ImageFile
+from PIL import Image
 
 import async_demaster
 from display_controller import DisplayController, SonosDisplaySetupError
@@ -45,7 +45,10 @@ if show_spotify_code or show_spotify_albumart:
 POLLING_INTERVAL = 1
 WEBHOOK_INTERVAL = 60
 
-ImageFile.LOAD_TRUNCATED_IMAGES = True
+# Hold only the last compressed cover. A stable URL can change its contents.
+COVER_TTL = 300
+MAX_CACHED_BYTES = 2 * 1024 * 1024
+
 
 ###############################################################################
 # Functions
@@ -56,7 +59,8 @@ async def get_image_data(session, url):
         return None
 
     try:
-        async with session.get(url) as response:
+        async with session.get(url, timeout=10) as response:
+            response.raise_for_status()
             content_type = response.headers.get('content-type')
             if content_type and not content_type.startswith('image/'):
                 _LOGGER.warning(
@@ -68,6 +72,32 @@ async def get_image_data(session, url):
     except Exception as err:
         _LOGGER.warning("Image failed to load: %s [%s]", url, err)
     return None
+
+
+def decode_image(data):
+    """Fully decode before handing an image to Tk or caching its bytes."""
+    if not data:
+        return None
+    try:
+        image = Image.open(BytesIO(data))
+        image.load()
+        return image
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as err:
+        _LOGGER.warning("Invalid image: %s", err)
+        return None
+
+
+async def load_cover(session, display, url, source, station):
+    key = (url, source, station if source == "radio" else None)
+    cached = getattr(display, "_last_cover", None)
+    if cached and cached[0] == key and time.monotonic() < cached[1]:
+        return decode_image(cached[2])
+
+    data = await get_image_data(session, url)
+    image = decode_image(data)
+    if image is not None and len(data) <= MAX_CACHED_BYTES:
+        display._last_cover = (key, time.monotonic() + COVER_TTL, data)
+    return image
 
 
 async def redraw(session, sonos_data, display):
@@ -168,7 +198,7 @@ async def redraw(session, sonos_data, display):
                         if spotify_code_url != None:
                             code_data = await get_image_data(session, spotify_code_url)
                             if code_data:
-                                code_image = Image.open(BytesIO(code_data))
+                                code_image = decode_image(code_data)
                             else:
                                 code_image = None
                         else:
@@ -187,15 +217,16 @@ async def redraw(session, sonos_data, display):
                 _LOGGER.debug("Either artist and/or trackname was blank, skipped searching Spotify")
 
             if show_spotify_albumart and spotify_auth_success and spotify_albumart_uri != None:
-                image_data = await get_image_data(session, spotify_albumart_uri)
+                cover_url = spotify_albumart_uri
             else:
-                image_data = await get_image_data(session, sonos_data.image_uri)
-            
-            if image_data:
-                pil_image = Image.open(BytesIO(image_data))
-            elif sonos_data.type == "line_in":
+                cover_url = sonos_data.image_uri
+
+            pil_image = await load_cover(
+                session, display, cover_url, sonos_data.type, sonos_data.station
+            )
+            if pil_image is None and sonos_data.type == "line_in":
                 pil_image = Image.open(sys.path[0] + "/line_in.png")
-            elif sonos_data.type == "TV":
+            elif pil_image is None and sonos_data.type == "TV":
                 pil_image = Image.open(sys.path[0] + "/tv.png")
 
             if pil_image is None:
@@ -216,7 +247,7 @@ def log_git_hash():
     """Log the current git hash for troubleshooting purposes."""
     try:
         git_hash = subprocess.check_output(
-            ["git", "describe"], cwd=sys.path[0], text=True).strip()
+            ["git", "describe", "--always"], cwd=sys.path[0], text=True).strip()
     except (OSError, subprocess.CalledProcessError) as err:
         _LOGGER.debug("Error getting current version: %s", err)
     else:
