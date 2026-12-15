@@ -17,7 +17,7 @@ from PIL import Image
 
 import async_demaster
 from radio_logos import RadioLogos
-from display_controller import DisplayController, SonosDisplaySetupError
+from display_controller import DisplayController
 from sonos_user_data import SonosData
 from webhook_handler import SonosWebhook
 
@@ -305,8 +305,13 @@ def setup_logging():
             "Cannot write to %s, check permissions and ensure directory exists", log_path)
 
 
-async def main(loop):
-    """Main process for script."""
+async def main():
+    """Let startup and polling failures propagate to the service manager."""
+    loop = asyncio.get_running_loop()
+    task = asyncio.current_task()
+    for signame in ("SIGINT", "SIGTERM", "SIGQUIT"):
+        loop.add_signal_handler(getattr(signal, signame), task.cancel)
+
     setup_logging()
     log_git_hash()
     show_details_timeout = getattr(
@@ -314,13 +319,6 @@ async def main(loop):
     overlay_text = getattr(sonos_settings, "overlay_text", None)
     show_play_state = getattr(sonos_settings, "show_play_state", None)
     use_font_family = getattr(sonos_settings, "use_font_family", "Consolas")
-
-    try:
-        display = DisplayController(loop, sonos_settings.show_details, sonos_settings.show_artist_and_album,
-                                    show_details_timeout, overlay_text, show_play_state, show_spotify_code, use_font_family)
-    except SonosDisplaySetupError:
-        loop.stop()
-        return
 
     if sonos_settings.room_name_for_highres == "":
         print("No room name found in sonos_settings.py")
@@ -333,7 +331,18 @@ async def main(loop):
         sonos_room = sonos_settings.room_name_for_highres
         _LOGGER.info("Monitoring room: %s", sonos_room)
 
-    session = ClientSession()
+    display = DisplayController(
+        loop, sonos_settings.show_details, sonos_settings.show_artist_and_album,
+        show_details_timeout, overlay_text, show_play_state, show_spotify_code, use_font_family
+    )
+    try:
+        async with ClientSession() as session:
+            await monitor(session, display, sonos_room)
+    finally:
+        display.cleanup()
+
+
+async def monitor(session, display, sonos_room):
     sonos_data = SonosData(
         sonos_settings.sonos_http_api_address,
         sonos_settings.sonos_http_api_port,
@@ -350,43 +359,27 @@ async def main(loop):
         await redraw(session, sonos_data, display)
 
     webhook = SonosWebhook(display, sonos_data, webhook_callback)
-    await webhook.listen()
-
-    for signame in ('SIGINT', 'SIGTERM', 'SIGQUIT'):
-        loop.add_signal_handler(getattr(signal, signame), lambda: asyncio.ensure_future(
-            cleanup(loop, session, webhook, display)))
-
-    while True:
-        if sonos_data.webhook_active:
-            update_interval = WEBHOOK_INTERVAL
-        else:
-            update_interval = POLLING_INTERVAL
-
-        if time.time() - sonos_data.last_update > update_interval:
-            await sonos_data.refresh()
-            await redraw(session, sonos_data, display)
-        elif display.radio_logos.changed:
-            await redraw(session, sonos_data, display)
-        await asyncio.sleep(1)
-
-
-async def cleanup(loop, session, webhook, display):
-    """Cleanup tasks on shutdown."""
-    _LOGGER.debug("Shutting down")
-    display.radio_logos.reset()
-    display.cleanup()
-    await session.close()
-    await webhook.stop()
-
-    tasks = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
-    [task.cancel() for task in tasks]
-    await asyncio.gather(*tasks, return_exceptions=True)
-    loop.stop()
-
-if __name__ == '__main__':
-    loop = asyncio.get_event_loop()
     try:
-        loop.create_task(main(loop))
-        loop.run_forever()
+        await webhook.listen()
+        while True:
+            if sonos_data.webhook_active:
+                update_interval = WEBHOOK_INTERVAL
+            else:
+                update_interval = POLLING_INTERVAL
+
+            if time.time() - sonos_data.last_update > update_interval:
+                await sonos_data.refresh()
+                await redraw(session, sonos_data, display)
+            elif display.radio_logos.changed:
+                await redraw(session, sonos_data, display)
+            await asyncio.sleep(1)
     finally:
-        loop.close()
+        display.radio_logos.reset()
+        await webhook.stop()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except (asyncio.CancelledError, KeyboardInterrupt):
+        pass

@@ -1,0 +1,18 @@
+[Unit]
+Description=Sonos Music Screen (HyperPixel)
+Conflicts=sonos-display-test.service
+After=sonos-display-test.service
+
+[Service]
+Type=exec
+WorkingDirectory=%h/music-screen-api
+Environment=DISPLAY=:0
+ExecStart=/usr/bin/python3 -u %h/music-screen-api/go_sonos_highres.py
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

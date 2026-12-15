@@ -140,6 +140,7 @@ class RadioLogos:
                 if self.image is None and path.stat().st_size <= MAX_FILE:
                     self.image = self._logo(path.read_bytes())
                     if self.image is not None:
+                        LOG.info("Radio artwork: disk cache for %s", station)
                         self.changed = True
             except OSError:
                 pass
@@ -149,6 +150,7 @@ class RadioLogos:
                 try:
                     image = self.decode(await fetch(self.session, url))
                     if image is not None:
+                        LOG.info("Radio artwork: playback cover for %s", station)
                         self.image = image
                         self.changed = True
                         return
@@ -156,7 +158,8 @@ class RadioLogos:
                     pass
             if self.image is not None and path.exists() and time.time() - path.stat().st_mtime < 7 * DAY:
                 return
-            for candidate in await self._favorite(station):
+            for label, candidate in zip(("Sonos 720", "TuneIn", "Sonos preview"),
+                                        await self._favorite(station)):
                 try:
                     data = await fetch(self.session, candidate)
                     image = self._logo(data)
@@ -166,7 +169,7 @@ class RadioLogos:
                     self.image = image
                     self.changed = True
                     save(self.directory, path, data)
-                    LOG.info("Station logo cached for %s", station)
+                    LOG.info("Station logo cached for %s via %s", station, label)
                     return
         except (OSError, ValueError, ClientError, asyncio.TimeoutError) as err:
             LOG.warning("Radio logo unavailable: %s", type(err).__name__)
