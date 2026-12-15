@@ -17,7 +17,7 @@ from PIL import Image
 
 import async_demaster
 from radio_logos import RadioLogos
-from display_controller import DisplayController
+from display_controller import DisplayController, SonosDisplaySetupError
 from sonos_user_data import SonosData
 from webhook_handler import SonosWebhook
 
@@ -305,6 +305,23 @@ def setup_logging():
             "Cannot write to %s, check permissions and ensure directory exists", log_path)
 
 
+async def open_display(*args):
+    """Allow XWayland to start after the user service, without delaying a ready desktop."""
+    for attempt in range(16):
+        try:
+            display = DisplayController(*args)
+        except SonosDisplaySetupError as error:
+            if attempt == 15:
+                _LOGGER.error("Desktop unavailable after 16 attempts: %s", error)
+                raise
+            if attempt == 0:
+                _LOGGER.warning("Waiting for desktop: %s", error)
+            await asyncio.sleep(2)
+        else:
+            _LOGGER.info("Display ready on attempt %d", attempt + 1)
+            return display
+
+
 async def main():
     """Let startup and polling failures propagate to the service manager."""
     loop = asyncio.get_running_loop()
@@ -331,7 +348,7 @@ async def main():
         sonos_room = sonos_settings.room_name_for_highres
         _LOGGER.info("Monitoring room: %s", sonos_room)
 
-    display = DisplayController(
+    display = await open_display(
         loop, sonos_settings.show_details, sonos_settings.show_artist_and_album,
         show_details_timeout, overlay_text, show_play_state, show_spotify_code, use_font_family
     )

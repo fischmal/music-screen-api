@@ -52,3 +52,21 @@ cd ~/music-screen-api && DISPLAY=:0 python3 go_sonos_highres.py
 Das deaktiviert nur den Autostart. Für die vorige Softwareversion kann der
 vorherige Commit in einem separaten Git-Worktree mit einer privaten Kopie
 von sonos_settings.py getestet werden. Die Sonos-HTTP-API bleibt unberührt.
+
+## Start und Unterspannung prüfen
+
+```bash
+cd ~/music-screen-api
+bash deploy/diagnose.sh
+```
+
+Als Desktop-Benutzer aufrufen. Nur die Journalabfrage verwendet sudo.
+Die Auswahl aus dem aktuellen Boot zeigt Sekunden seit dem Systemstart.
+Vor einem Neustart sichern. Fehlertexte vor dem Teilen auf private Angaben prüfen.
+Ein leerer Filtertreffer belegt keine fehlerfreie Stromversorgung.
+
+Bei fehlendem Desktop versucht die Anzeige nach dem ersten Versuch noch
+bis zu 15 Mal im Abstand von zwei Sekunden, Tk zu öffnen. Ein erreichbarer
+Desktop startet sofort. Andere Fehler und ein dauerhaft fehlender Desktop
+gehen an systemd. NRestarts zählt automatische Dienstneustarts, keine
+internen Tk-Versuche. Zeitliche Nähe zu Unterspannung beweist keine Ursache.

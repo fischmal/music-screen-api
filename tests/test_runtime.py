@@ -14,7 +14,7 @@ with patch.dict(sys.modules, {
         room_name_for_highres="Test", show_details=True, show_artist_and_album=True,
         sonos_http_api_address="localhost", sonos_http_api_port=5005,
     ),
-    "display_controller": SimpleNamespace(DisplayController=object),
+    "display_controller": SimpleNamespace(DisplayController=object, SonosDisplaySetupError=RuntimeError),
     "sonos_user_data": SimpleNamespace(SonosData=object),
     "webhook_handler": SimpleNamespace(SonosWebhook=object),
     "async_demaster": SimpleNamespace(),
@@ -88,9 +88,9 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.webhook = Mock(listen=AsyncMock(), stop=AsyncMock())
         self.enterContext(patch.object(app, "SonosWebhook", return_value=self.webhook))
 
-    async def test_desktop_unavailable_propagates(self):
-        self.controller.side_effect = RuntimeError("No desktop")
-        with self.assertRaisesRegex(RuntimeError, "No desktop"):
+    async def test_unrelated_error_propagates_immediately(self):
+        self.controller.side_effect = ValueError("Invalid setting")
+        with self.assertRaisesRegex(ValueError, "Invalid setting"):
             await app.main()
 
     async def test_failed_listener_releases_display(self):
@@ -116,3 +116,26 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             await task
         self.webhook.stop.assert_awaited_once()
         self.controller.return_value.cleanup.assert_called_once()
+
+    async def test_late_desktop(self):
+        screen = object()
+        self.controller.side_effect = [app.SonosDisplaySetupError("starting"), screen]
+        with patch.object(asyncio, "sleep", new_callable=AsyncMock) as sleep, self.assertLogs(app.__name__):
+            self.assertIs(await app.open_display(), screen)
+            sleep.assert_awaited_once_with(2)
+
+    async def test_desktop_retry_limit(self):
+        self.controller.side_effect = app.SonosDisplaySetupError("offline")
+        with patch.object(asyncio, "sleep", new_callable=AsyncMock) as sleep, self.assertLogs(app.__name__):
+            with self.assertRaises(app.SonosDisplaySetupError):
+                await app.main()
+            self.assertEqual(sleep.await_count, 15)
+            self.assertEqual(self.controller.call_count, 16)
+
+    async def test_stop_while_waiting_for_desktop(self):
+        self.controller.side_effect = app.SonosDisplaySetupError("starting")
+        with patch.object(asyncio, "sleep", side_effect=asyncio.CancelledError), self.assertLogs(app.__name__):
+            with self.assertRaises(asyncio.CancelledError):
+                await app.main()
+        self.controller.assert_called_once()
+        self.webhook.listen.assert_not_awaited()
