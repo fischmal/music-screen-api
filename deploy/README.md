@@ -1,5 +1,90 @@
 # Sonos Display unter Raspberry Pi OS Trixie
 
+## Automatisierte Einrichtung
+
+Für Raspberry Pi 3 Model A+ mit HyperPixel 4.0 Square, Raspberry Pi OS
+Trixie Desktop (Zielsystem 32 Bit), automatischem Desktop-Login, WLAN und SSH.
+Im Imager den späteren Desktop-Benutzer anlegen. Alle Befehle in dessen
+Sitzung ausführen. Das Skript ruft sudo bei Bedarf selbst auf.
+
+### Bestehendes System
+
+```bash
+cd ~/music-screen-api &&
+git pull --ff-only origin master &&
+python3 deploy/install.py --check &&
+python3 deploy/install.py --verify
+```
+
+Ohne Optionen gilt ebenfalls der lokale Prüfmodus. Er liest Modell, OS,
+Pfade, Bootdatei und Einstellungen, installiert nichts und benötigt kein sudo.
+Die Paketliste ist die Soll-Liste. --verify fragt zusätzlich den konfigurierten
+Raum ab, prüft beide Dienste, den DPI-Modus und das Schreibrecht auf das
+Backlight. Es zeigt den Spannungsstatus und den Neustartzähler an.
+Die Prüfung schaltet die Beleuchtung nicht um. Bei laufender Installation
+ist kein --apply nötig.
+
+### Neue SD-Karte
+
+```bash
+sudo apt-get update &&
+sudo apt-get install -y git &&
+git clone https://github.com/fischmal/music-screen-api.git ~/music-screen-api &&
+cd ~/music-screen-api &&
+python3 deploy/install.py --check --room 'Küche'
+```
+
+Für die erste Installation **eine** der beiden Varianten verwenden.
+
+* Neue Konfiguration mit eingeblendeten Details und ohne Wiedergabestatistik
+
+```bash
+python3 deploy/install.py --apply --room 'Küche'
+```
+
+* Wiederherstellung aus einer vertrauenswürdigen, bereits entpackten Kopie.
+  Nur die private Python-Datei ins Home-Verzeichnis übertragen. Sie wird beim
+  Start der Anzeige als Code ausgeführt. Alte Bootdateien, Autostarts und
+  node_modules bleiben im Backup.
+
+```bash
+python3 deploy/install.py --apply --restore ~/sonos_settings.py
+```
+
+Falls eine Boot-Ergänzung gemeldet wird, den ausgegebenen Sicherungspfad
+notieren, dann `sudo reboot` ausführen. Nach erneuter Anmeldung fortsetzen.
+
+```bash
+cd ~/music-screen-api &&
+python3 deploy/install.py --apply &&
+python3 deploy/install.py --verify
+```
+
+Das Skript verwendet APT und installiert bei einer neuen API den Git-Stand
+3776f0ee2261c924c7b7204de121a38100a08ca7 mit npm ci als Desktop-Benutzer.
+Der HTTP-Dienst hört lokal auf 127.0.0.1 Port 5005. Der Installer erwartet
+diesen Endpunkt ohne Authentifizierung und wörtliche Einstellungen für Raum,
+Host und Port. Optionale Spotify-API-Erweiterungen sind ausgenommen.
+Spotify-Wiedergabe über Sonos funktioniert ohne diese Erweiterungen.
+
+Wiederholtes --apply aktualisiert Paketlisten und kann APT-Pakete aktualisieren.
+Es aktiviert und startet fehlende bzw. gestoppte Dienste. Bereits laufende
+Dienste werden nicht neu gestartet. Vorhandene Units, Einstellungen, der
+API-Checkout und installierte node_modules werden nicht ersetzt. Bestehende
+Units müssen zur Installation passen. Bei abweichenden Bootprofilen, anderen
+DPI-Displays oder eigenen include-Dateien die Bootdatei vorab manuell prüfen.
+Die Erkennung der Overlay-Zeilen wertet keine Firmware-Bedingungen aus.
+
+Bei Fehlern die letzte Meldung prüfen. Bereits ausgeführte Schritte bleiben
+erhalten. Für eine Rücknahme nur neu eingerichtete Dienste mit
+`systemctl --user disable --now sonos-display.service` bzw.
+`sudo systemctl disable --now sonos-http-api.service` deaktivieren.
+Die gesicherte config.txt bei Bedarf nach Prüfung späterer Änderungen
+zurückkopieren und neu starten. Paketinstallationen werden nicht zurückgesetzt.
+
+## Manuelle Einrichtung
+
+
 Vorausgesetzt sind der automatische Desktop-Login mit labwc, Tk über
 XWayland auf Display :0, ein Checkout in ~/music-screen-api mit lokaler
 sonos_settings.py und eine separat laufende Sonos-HTTP-API.
