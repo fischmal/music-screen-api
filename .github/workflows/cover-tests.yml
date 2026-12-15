@@ -12,4 +12,6 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install Pillow==11.1.0 aiohttp==3.11.16
-      - run: python -m unittest discover -s tests -v
+      - run: xvfb-run -a -s "-screen 0 720x720x24" python -m unittest discover -s tests -v
+        env:
+          SONOS_TEST_TK: "1"
