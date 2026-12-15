@@ -64,8 +64,7 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
             try:
                 self.root = tk.Tk()
             except tk.TclError as error:
-                _LOGGER.error("Cannot access display: %s", error)
-                raise SonosDisplaySetupError
+                raise SonosDisplaySetupError(str(error)) from error
 
         self.root.geometry(f"{self.SCREEN_W}x{self.SCREEN_H}")
         # Hide the mouse cursor
