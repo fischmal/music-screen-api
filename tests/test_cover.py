@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from PIL import Image
+import radio_logos
 
 with patch.dict(sys.modules, {
     "sonos_settings": SimpleNamespace(demaster=False),
@@ -95,3 +96,142 @@ class CoverTests(unittest.IsolatedAsyncioTestCase):
 
     def test_invalid_bytes(self):
         self.assertIsNone(app.decode_image(b"invalid"))
+
+
+class RadioTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from urllib.parse import urlencode
+
+        self.directory = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(sys, "path", ["."] + sys.path[1:]))
+        self.api = "http://localhost:5005"
+        self.origin = "https://cdn-profiles.tunein.com/station/logo.png?t=1"
+        self.favorite = "https://sali.sonos.radio/image?" + urlencode(
+            {"w": 60, "image": self.origin, "partnerId": "tunein"})
+        self.rows = json.dumps([{"title": "egoFM", "albumArtUri": self.favorite}]).encode()
+        out = BytesIO()
+        Image.new("RGB", (600, 600), "blue").save(out, "PNG")
+        self.png = out.getvalue()
+        self.fetch = self.enterContext(patch("radio_logos.fetch", new_callable=AsyncMock))
+        self.logos = app.RadioLogos(None, self.api, app.decode_image, self.directory)
+
+    async def resolve(self, station="egoFM", url="http://speaker/getaa"):
+        self.logos.current(station, url)
+        if self.logos.task:
+            await self.logos.task
+        return self.logos.image
+
+    async def test_truncated_speaker_then_high_res_and_restart(self):
+        broken = self.png[:len(self.png)//2]
+        self.fetch.side_effect = [broken, self.rows, self.png, broken]
+        self.assertEqual((await self.resolve()).size, (600, 600))
+        self.assertIn("w=720", self.fetch.await_args.args[1])
+        self.logos = app.RadioLogos(None, self.api, app.decode_image, self.directory)
+        self.assertEqual((await self.resolve()).size, (600, 600))
+        self.assertEqual(self.fetch.await_count, 4)
+
+    async def test_original_then_preview(self):
+        self.fetch.side_effect = [None, self.rows, TimeoutError(), b"broken", self.png]
+        self.assertIsNotNone(await self.resolve())
+        self.assertEqual(self.fetch.await_args_list[-2].args[1], self.origin)
+        self.assertEqual(self.fetch.await_args.args[1], self.favorite)
+
+    async def test_new_url_has_priority(self):
+        self.fetch.side_effect = [self.png, self.png]
+        await self.resolve()
+        await self.resolve()
+        await self.resolve(url="http://speaker/new")
+        self.assertEqual(self.fetch.await_count, 2)
+        self.assertEqual(list(self.directory.iterdir()), [])
+
+    async def test_stale_logo_survives_timeout(self):
+        import os
+        self.fetch.side_effect = [None, self.rows, self.png, None, TimeoutError()]
+        await self.resolve()
+        path, = self.directory.glob("*.logo")
+        os.utime(path, (0, 0))
+        self.logos = app.RadioLogos(None, self.api, app.decode_image, self.directory)
+        self.assertIsNotNone(await self.resolve())
+        self.assertEqual(path.read_bytes(), self.png)
+
+    async def test_failure_is_throttled(self):
+        self.fetch.side_effect = [None, TimeoutError()]
+        self.assertIsNone(await self.resolve())
+        self.assertIsNone(await self.resolve())
+        self.assertEqual(self.fetch.await_count, 2)
+
+    async def test_invalid_favorite_hosts(self):
+
+        for url in (self.favorite.replace("tunein.com", "example.org"),
+                    self.favorite.replace("sali.sonos.radio", "localhost")):
+            self.assertEqual(radio_logos.candidates(url), [])
+
+    async def test_switch_and_pause_cancel_slow_lookup(self):
+        import asyncio
+        started = asyncio.Event()
+
+        async def slow(session, url):
+            if url.endswith("/detailed"):
+                started.set()
+                await asyncio.Event().wait()
+            return None
+
+        self.fetch.side_effect = slow
+        self.logos.current("egoFM", "a")
+        await asyncio.wait_for(started.wait(), 1)
+        old = self.logos.task
+        self.logos.current("Fritz", "b")
+        await asyncio.sleep(0)
+        self.assertTrue(old.cancelled())
+        current = self.logos.task
+        self.logos.pause()
+        await asyncio.sleep(0)
+        self.assertTrue(current.cancelled())
+        self.assertFalse(self.logos.changed)
+
+    async def test_background_result_displayed_without_title_change(self):
+        self.fetch.side_effect = [None, self.rows, self.png]
+        display = SimpleNamespace(is_showing=True, update=Mock(), radio_logos=self.logos)
+        track = SimpleNamespace(status="PLAYING", type="radio", station="egoFM",
+                                trackname="News", artist="egoFM", image_uri="a",
+                                is_track_new=Mock(side_effect=[True, False, True]))
+        await app.redraw(None, track, display)
+        display.update.call_args.args[1].close()
+        await self.logos.task
+        await app.redraw(None, track, display)
+        self.assertEqual(display.update.call_args.args[1].size, (600, 600))
+        track.trackname = "Weather"
+        await app.redraw(None, track, display)
+        self.assertEqual(self.fetch.await_count, 3)
+        self.assertEqual(display.update.call_count, 3)
+
+    async def test_prune_oldest_logo(self):
+        import os
+        old = self.directory / "old.logo"
+        old.write_bytes(self.png)
+        os.utime(old, (0, 0))
+        self.fetch.side_effect = [None, self.rows, self.png]
+        with patch.object(radio_logos, "MAX_CACHE", len(self.png)):
+            await self.resolve()
+        self.assertFalse(old.exists())
+        self.assertEqual(len(list(self.directory.glob("*.logo"))), 1)
+
+
+class TransportTests(unittest.IsolatedAsyncioTestCase):
+    async def test_local_http_and_size_limit(self):
+        from aiohttp import web
+        from aiohttp.test_utils import TestClient, TestServer
+
+        async def handler(request):
+            return web.Response(body=b"12345")
+
+        server = web.Application()
+        server.router.add_get("/cover", handler)
+        async with TestClient(TestServer(server)) as client:
+            url = str(client.make_url("/cover"))
+            self.assertEqual(await radio_logos.fetch(client.session, url), b"12345")
+            with patch.object(radio_logos, "MAX_FILE", 4):
+                self.assertIsNone(await radio_logos.fetch(client.session, url))
