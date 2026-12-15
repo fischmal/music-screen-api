@@ -8,6 +8,7 @@ from tkinter import Y, font as tkFont
 from PIL import ImageTk
 
 from hyperpixel_backlight import Backlight
+from text_layout import fit_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -89,7 +90,8 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
         self.detail_text = tk.StringVar()
         self.play_state_text = tk.StringVar()
 
-        self.detail_font = tkFont.Font(family=self.use_font_family, size=14)
+        self.track_font = tkFont.Font(family=self.use_font_family, size=-38)
+        self.detail_font = tkFont.Font(family=self.use_font_family, size=-32)
         self.play_state_font = tkFont.Font(family=self.use_font_family, size=14)
 
         self.label_albumart = tk.Label(
@@ -115,7 +117,7 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
             textvariable=self.track_name,
             fg="white",
             bg="black",
-            wraplength=600,
+            wraplength=0,
             justify="center",
         )
         self.label_detail = tk.Label(
@@ -124,7 +126,7 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
             font=self.detail_font,
             fg="white",
             bg="black",
-            wraplength=600,
+            wraplength=0,
             justify="center",
         )
         self.label_play_state = tk.Label(
@@ -245,49 +247,20 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
 
             play_state_text = " • ".join(filter(None, [play_state_volume_text, play_state_shuffle_text, play_state_repeat_text, play_state_crossfade_text]))
 
-        if self.show_artist_and_album:
-            if len(display_trackname) > 27:
-                if len(detail_text) > 54:
-                    self.THUMB_H = 565
-                    self.THUMB_W = 565
-                else:
-                    self.THUMB_H = 590
-                    self.THUMB_W = 590
-                if detail_text == "":
-                    self.track_font = tkFont.Font(family=self.use_font_family, size=27)
-                else:
-                    self.track_font = tkFont.Font(family=self.use_font_family, size=22)
-            else:
-                if len(detail_text) > 54:
-                    self.THUMB_H = 600
-                    self.THUMB_W = 600
-                else:
-                    self.THUMB_H = 620
-                    self.THUMB_W = 620
-                if detail_text == "":
-                    self.track_font = tkFont.Font(family=self.use_font_family, size=37)
-                    self.THUMB_H = self.THUMB_H + 20
-                    self.THUMB_W = self.THUMB_W + 20
-                else:
-                    self.track_font = tkFont.Font(family=self.use_font_family, size=27)
-
-            if len(display_trackname) > 27 and len(display_trackname) < 34:
-                self.THUMB_H = self.THUMB_H + 40
-                self.THUMB_W = self.THUMB_W + 40
-            
-        else:
-            if len(display_trackname) > 22:
-                self.THUMB_H = 610
-                self.THUMB_W = 610
-                self.track_font = tkFont.Font(family=self.use_font_family, size=27)
-            else:
-                self.THUMB_H = 640
-                self.THUMB_W = 640
-                self.track_font = tkFont.Font(family=self.use_font_family, size=37)
-
-            if len(display_trackname) > 22 and len(display_trackname) < 35:
-                self.THUMB_H = self.THUMB_H + 40
-                self.THUMB_W = self.THUMB_W + 40
+        width = self.SCREEN_W - 40
+        detail_text = fit_text(detail_text, self.detail_font, width, (32, 30, 28, 26, 24))
+        display_trackname = fit_text(
+            display_trackname, self.track_font, width,
+            (38, 36, 34, 32, 30) if detail_text else (50, 44, 38, 34, 30)
+        )
+        self.label_track.configure(font=self.track_font)
+        self.track_name.set(display_trackname)
+        self.detail_text.set(detail_text)
+        self.label_track.pack_forget()
+        self.label_detail.pack_forget()
+        if detail_text:
+            self.label_detail.pack(side=tk.BOTTOM, padx=4, pady=2)
+        self.label_track.pack(side=tk.BOTTOM, padx=4, pady=2)
 
         # Store the images as attributes to preserve scope for Tk
         self.album_image = resize_image(image, self.SCREEN_W)
@@ -295,26 +268,13 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
             self.thumb_image = self.album_image
             self.label_albumart_detail.place(relx=0.5, rely=0.5, anchor=tk.CENTER)
         else:
+            self.root.update_idletasks()
+            text_height = self.label_track.winfo_reqheight() + 4
+            if detail_text:
+                text_height += self.label_detail.winfo_reqheight() + 4
+            self.THUMB_W = self.THUMB_H = max(1, self.SCREEN_H - text_height - 8)
             self.thumb_image = resize_image(image, self.THUMB_W)
             self.label_albumart_detail.place(relx=0.5, y=self.THUMB_H / 2, anchor=tk.CENTER)
-
-        if detail_text == "" or not self.show_artist_and_album:
-            self.label_detail.destroy()
-            self.label_track.pack(side=tk.BOTTOM, padx=4, pady=2)
-        else:
-            if self.label_detail.winfo_exists() == 0:
-                self.label_detail = tk.Label(
-                    self.detail_frame,
-                    textvariable=self.detail_text,
-                    font=self.detail_font,
-                    fg="white",
-                    bg="black",
-                    wraplength=600,
-                    justify="center",
-                )
-            self.label_detail.pack(side=tk.BOTTOM, padx=4, pady=2)
-            self.label_detail.configure(font=self.detail_font)
-            self.label_track.pack(side=tk.BOTTOM, padx=4, pady=2, after=self.label_detail)
 
         if not self.show_play_state:
             self.label_play_state.destroy()
@@ -364,9 +324,6 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
 
         self.label_albumart.configure(image=self.album_image)
         self.label_albumart_detail.configure(image=self.thumb_image)
-        self.label_track.configure(font=self.track_font)
-        self.track_name.set(display_trackname)
-        self.detail_text.set(detail_text)
         self.play_state_text.set(play_state_text)
         
         self.root.update_idletasks()
