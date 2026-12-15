@@ -379,12 +379,7 @@ async def monitor(session, display, sonos_room):
     try:
         await webhook.listen()
         while True:
-            if sonos_data.webhook_active:
-                update_interval = WEBHOOK_INTERVAL
-            else:
-                update_interval = POLLING_INTERVAL
-
-            if time.time() - sonos_data.last_update > update_interval:
+            if sonos_data.poll_due(POLLING_INTERVAL, WEBHOOK_INTERVAL):
                 await sonos_data.refresh()
                 await redraw(session, sonos_data, display)
             elif display.radio_logos.changed:

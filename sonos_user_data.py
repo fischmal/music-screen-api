@@ -2,13 +2,14 @@
 Helper class to retrieve and process data from `node-http-sonos-api`.
 """
 from datetime import timedelta
+import asyncio
 import logging
 import re
 import time
 from urllib.parse import urljoin
 import sonos_settings
 
-from aiohttp import ClientConnectorError
+from aiohttp import ClientError, ClientTimeout
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -23,6 +24,8 @@ class SonosData():
         """Initialize the object."""
         self.api_host = api_host
         self.api_port = api_port
+        self.retry_at = 0
+        self.failures = 0
         self.last_poll = 0
         self.last_webhook = 0
         self.previous_image_uri = None
@@ -64,7 +67,7 @@ class SonosData():
         if self._speaker_uri:
             return self._speaker_uri
 
-        next_track_art = json_data['nextTrack'].get("absoluteAlbumArtUri", "")
+        next_track_art = (json_data.get("nextTrack") or {}).get("absoluteAlbumArtUri") or ""
         match = re.search(r"(^https?:\/\/.*:1400)\/getaa\?.*", next_track_art)
         if match:
             self._speaker_uri = match.group(1)
@@ -174,32 +177,41 @@ class SonosData():
 
     async def refresh(self, payload=None):
         """Refresh the Sonos media data with provided payload or a new get request."""
-        if payload:
+        polling = payload is None
+        webhook_before = self.last_webhook
+        room = self.room
+        try:
+            if polling:
+                self.last_poll = time.monotonic()
+                base = f"http://{self.api_host}:{self.api_port}"
+                url = urljoin(base, f"{room}/state")
+                async with self.session.get(url, timeout=ClientTimeout(total=4)) as response:
+                    response.raise_for_status()
+                    payload = await response.json()
+                if webhook_before != self.last_webhook or room != self.room:
+                    return
+            obj = normalize_state(payload)
+        except (ClientError, asyncio.TimeoutError, ValueError) as err:
+            if not polling or webhook_before != self.last_webhook or room != self.room:
+                return
+            self.status = "API error"
+            self.failures += 1
+            delay = 2 ** min(self.failures - 1, 3)
+            self.retry_at = time.monotonic() + delay
+            if self.failures <= 4 or self.failures % 30 == 0:
+                _LOGGER.warning("Sonos API unavailable (%s), retry in %ds", type(err).__name__, delay)
+            return
+
+        if self.failures:
+            _LOGGER.info("Sonos state available after %d failed polls", self.failures)
+            self.failures = 0
+            self.retry_at = 0
+        if not polling:
             if not self.webhook_active:
                 _LOGGER.info("Switching to webhook updates")
-            self.last_webhook = time.time()
+            self.last_webhook = time.monotonic()
             self.webhook_active = True
-            obj = payload
-        else:
-            self.last_poll = time.time()
-            base_url = f"http://{self.api_host}:{self.api_port}"
-            url = urljoin(base_url, f"{self.room}/state")
-
-            try:
-                async with self.session.get(url) as response:
-                    obj = await response.json()
-            except ClientConnectorError as err:
-                self.status = "API error"
-                _LOGGER.error("Connection failed. Ensure `node-sonos-http-api` is running: (%s)", err)
-                import asyncio
-                await asyncio.sleep(21)
-                return
-            except Exception as err:
-                self.status = "API error"
-                _LOGGER.error("Error connecting to Sonos API: %s", err)
-                return
-
-        self.status = obj.get('playbackState', "API error")
+        self.status = obj["playbackState"]
 
         # Don't bother processing the payload unless media is actively playing
         if self.status != "PLAYING":
@@ -245,10 +257,43 @@ class SonosData():
         self.previous_track = track_id
         self._track_is_new = True
 
-        if self.webhook_active and (self.last_poll - self.last_webhook > WEBHOOK_TIMEOUT):
+    def poll_due(self, interval, webhook_interval):
+        now = time.monotonic()
+        if self.webhook_active and now - self.last_webhook >= WEBHOOK_TIMEOUT:
             _LOGGER.warning("Webhook activity timed out, falling back to polling")
             self.webhook_active = False
+        if self.failures:
+            return now >= self.retry_at
+        return not self.last_update or now - self.last_update >= (
+            webhook_interval if self.webhook_active else interval
+        )
 
+
+def normalize_state(data):
+    """Validate before replacing the current display state."""
+    if not isinstance(data, dict) or not isinstance(data.get("playbackState"), str) or not data["playbackState"]:
+        raise ValueError("Missing playback state")
+    if data["playbackState"] != "PLAYING":
+        return data
+    track = data.get("currentTrack")
+    if not isinstance(track, dict) or not isinstance(track.get("type"), str) or not track["type"]:
+        raise ValueError("Missing track type")
+    track = track.copy()
+    for key in ("title", "artist", "album", "stationName", "uri", "albumArtUri", "absoluteAlbumArtUri"):
+        if track.get(key) is None:
+            track[key] = ""
+        if not isinstance(track[key], str):
+            raise ValueError("Invalid track text")
+    track["duration"] = track.get("duration") or 0
+    if not isinstance(track["duration"], (int, float)) or not 0 <= track["duration"] < 1_000_000_000 * 86400:
+        raise ValueError("Invalid duration")
+    mode = data.get("playMode") or {}
+    following = data.get("nextTrack") or {}
+    if not isinstance(mode, dict) or not isinstance(following, dict):
+        raise ValueError("Invalid playback metadata")
+    if not isinstance(following.get("absoluteAlbumArtUri") or "", str):
+        raise ValueError("Invalid artwork link")
+    return dict(data, currentTrack=track, playMode=mode, nextTrack=following)
 
 
 def find_unknown_radio_station_name(filename):
