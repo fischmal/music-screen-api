@@ -1,6 +1,6 @@
 # Music screen
 
-**Sonos-Display im Fork** · [Übergabe](HANDOVER.md) · [Roadmap und PR-Historie](ROADMAP.md) · [Arbeitsanleitung](AGENTS.md) · [Betrieb unter Trixie](deploy/README.md)
+**Sonos-Display im Fork** · [Changelog](CHANGELOG.md) · [Übergabe](HANDOVER.md) · [Roadmap und PR-Historie](ROADMAP.md) · [Arbeitsanleitung](AGENTS.md) · [Betrieb unter Trixie](deploy/README.md)
 
 A set of scripts to display current and recent music information.
 
