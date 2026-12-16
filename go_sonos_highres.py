@@ -47,6 +47,7 @@ if show_spotify_code or show_spotify_albumart:
 # Global variables and setup
 POLLING_INTERVAL = 1
 WEBHOOK_INTERVAL = 60
+API_STANDBY_FAILURES = 6
 
 # Hold only the last compressed cover. A stable URL can change its contents.
 COVER_TTL = 300
@@ -120,10 +121,15 @@ async def redraw(session, sonos_data, display):
         music = None
     if music:
         music.sync(sonos_data.image_uri, sonos_data.next_image_uri)
+    logos = getattr(display, "radio_logos", None)
     if sonos_data.status == "API error":
+        if sonos_data.failures >= API_STANDBY_FAILURES and display.is_showing:
+            if logos:
+                logos.pause()
+            display.hide_album()
+            _LOGGER.warning("Display standby after %d failed Sonos polls", sonos_data.failures)
         return
 
-    logos = getattr(display, "radio_logos", None)
     radio = (logos is not None and sonos_data.type == "radio"
              and bool((sonos_data.station or "").strip()) and not show_spotify_albumart)
     if logos and not radio:
