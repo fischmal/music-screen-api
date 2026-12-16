@@ -26,14 +26,14 @@ class StateTests(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs(api.__name__, level="INFO"):
             for delay in (1, 2, 4, 8, 8):
                 await self.data.refresh()
-                self.assertFalse(self.data.poll_due(1, 60))
+                self.assertFalse(self.data.poll_due())
                 self.clock.return_value += delay
-                self.assertTrue(self.data.poll_due(1, 60))
+                self.assertTrue(self.data.poll_due())
             await self.data.refresh()
         self.assertEqual(self.data.failures, 0)
         self.assertEqual(self.data.status, "STOPPED")
         self.assertEqual(self.http.get.call_args.kwargs["timeout"].total, 4)
-        self.assertFalse(self.data.poll_due(1, 60))
+        self.assertFalse(self.data.poll_due())
 
     async def test_radio_nulls(self):
         self.response.json.return_value = {"playbackState": "PLAYING", "currentTrack": {
@@ -57,9 +57,8 @@ class StateTests(unittest.IsolatedAsyncioTestCase):
         await self.data.refresh()
         self.assertEqual(self.data.status, "PAUSED_PLAYBACK")
         self.clock.return_value += 131
-        with self.assertLogs(api.__name__):
-            self.assertTrue(self.data.poll_due(1, 60))
-        self.assertFalse(self.data.webhook_active)
+        self.assertTrue(self.data.poll_due())
+        self.assertTrue(self.data.webhook_active)
 
     async def test_stop(self):
         self.response.json.side_effect = asyncio.CancelledError
@@ -85,19 +84,69 @@ class StateTests(unittest.IsolatedAsyncioTestCase):
         await self.data.refresh({"playbackState": "PAUSED_PLAYBACK"})
         self.assertIsNone(self.data.next_image_uri)
 
-    async def test_webhook_silence_and_resume(self):
-        event = {"playbackState": "STOPPED"}
-        await self.data.refresh(event)
-        for seconds in range(1, 134):
-            self.clock.return_value = 100 + seconds
-            if self.data.poll_due(1, 60):
+    async def simulate(self, seconds):
+        for _ in range(seconds):
+            self.clock.return_value += 1
+            if self.data.poll_due():
                 await self.data.refresh()
-        self.assertEqual(self.data.poll_count, 6)  # 60, 120, 130, 131, 132, 133
+
+    async def test_webhook_silence_and_resume(self):
+        for status in ("STOPPED", "PAUSED_PLAYBACK"):
+            event = {"playbackState": status}
+            self.response.json.return_value = event
+            await self.data.refresh(event)
+            before = self.data.poll_count
+            await self.simulate(600)
+            self.assertEqual(self.data.poll_count - before, 20)
+            self.assertTrue(self.data.webhook_active)
+            self.assertEqual(self.data.webhook_miss_count, 0)
+        self.assertEqual(self.data.webhook_count, 2)
+
+    async def test_long_playback_ignores_progress_and_queue(self):
+        event = {"playbackState": "PLAYING", "currentTrack": {"type": "track", "title": "A"}}
+        await self.data.refresh(event)
+        self.response.json.return_value = dict(event, elapsedTime=65, volume=10,
+                                               nextTrack={"title": "B"})
+        await self.simulate(300)
+        self.assertEqual(self.data.poll_count, 30)
+        self.assertTrue(self.data.webhook_active)
+
+    async def test_missed_start_then_webhook_recovers(self):
+        await self.data.refresh({"playbackState": "PAUSED_PLAYBACK"})
+        event = {"playbackState": "PLAYING", "currentTrack": {"type": "radio", "stationName": "Fritz"}}
+        self.response.json.return_value = event
+        await self.simulate(29)
+        self.assertEqual(self.data.poll_count, 0)
+        with self.assertLogs(api.__name__, level="WARNING"):
+            await self.simulate(1)
+        self.assertEqual(self.data.status, "PLAYING")
         self.assertFalse(self.data.webhook_active)
+        self.assertEqual(self.data.webhook_miss_count, 1)
+        await self.simulate(3)
+        self.assertEqual(self.data.poll_count, 4)
         await self.data.refresh(event)
         self.assertTrue(self.data.webhook_active)
-        self.assertEqual(self.data.webhook_count, 2)
-        self.assertFalse(self.data.poll_due(1, 60))
+        self.assertEqual(self.data.poll_interval, 10)
+
+    async def test_missed_track_and_pause(self):
+        event = {"playbackState": "PLAYING", "currentTrack": {"type": "track", "title": "A"}}
+        for change in ({"playbackState": "PLAYING", "currentTrack": {"type": "track", "title": "B"}},
+                       {"playbackState": "PAUSED_PLAYBACK"}):
+            await self.data.refresh(event)
+            self.response.json.return_value = change
+            with self.assertLogs(api.__name__, level="WARNING"):
+                await self.simulate(10)
+            self.assertEqual(self.data.poll_interval, 1)
+            self.assertEqual(self.data.status, change["playbackState"])
+        self.assertEqual(self.data.webhook_miss_count, 2)
+
+    async def test_without_webhook_and_after_room_switch(self):
+        await self.simulate(5)
+        self.assertEqual(self.data.poll_count, 5)
+        await self.data.refresh({"playbackState": "STOPPED"})
+        self.data.set_room("Bad")
+        self.assertTrue(self.data.poll_due())
+        self.assertEqual(self.data.poll_interval, 1)
 
     async def test_failed_control_poll_resumes_fast_mode(self):
         await self.data.refresh({"playbackState": "STOPPED"})
@@ -106,4 +155,4 @@ class StateTests(unittest.IsolatedAsyncioTestCase):
         await self.data.refresh()
         self.assertFalse(self.data.webhook_active)
         self.clock.return_value += 1
-        self.assertTrue(self.data.poll_due(1, 60))
+        self.assertTrue(self.data.poll_due())
