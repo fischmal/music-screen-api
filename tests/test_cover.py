@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from PIL import Image
 import radio_logos
+import music_covers
 
 with patch.dict(sys.modules, {
     "sonos_settings": SimpleNamespace(demaster=False),
@@ -93,6 +94,31 @@ class CoverTests(unittest.IsolatedAsyncioTestCase):
         await self.redraw()
         self.download.assert_not_awaited()
         self.display.update.assert_not_called()
+
+    async def test_spotify_redraw_before_and_after_download(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(sys, "path", ["."] + sys.path[1:]))
+        self.track.type = "track"
+        self.track.image_uri = "http://192.168.1.2:1400/getaa?u=x-sonos-spotify%3atrack"
+        self.track.next_image_uri = None
+        music = self.display.music_covers = app.MusicCovers(None, app.decode_image, directory=folder)
+        with patch.object(music_covers, "download", new_callable=AsyncMock, return_value=self.png) as download:
+            await self.redraw()
+            self.display.update.assert_called_once()
+            self.assertIsNone(music.image)
+            await music.task
+            self.track.is_track_new.return_value = False
+            await self.redraw()
+            await self.redraw()
+            self.assertEqual(self.display.update.call_count, 2)
+            self.assertIs(self.display.update.call_args.args[1], music.image)
+            self.track.status = "PAUSED_PLAYBACK"
+            await self.redraw()
+            self.display.hide_album.assert_called_once()
+            self.assertIsNone(music.url)
+            download.assert_awaited_once()
 
     async def test_timing_cache_and_privacy(self):
         self.track.type = "track"

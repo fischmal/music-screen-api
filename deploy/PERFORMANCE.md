@@ -37,3 +37,34 @@ eines Titelwechsels und die physische Reaktionszeit des Panels fehlen.
 Zeiten paralleler Vorgänge nicht addieren. Für den Vergleich mehrere einzelne
 Titelwechsel mit derselben Quelle und unveränderter CPU-Einstellung messen.
 Nach dem Test wieder deaktivieren, um zusätzliche Logeinträge zu vermeiden.
+
+## Spotify über Sonos
+
+Für track mit Sonos-Spotify-URL über HTTP auf Port 1400 arbeitet der Bildabruf
+im Hintergrund. Die optionalen direkten Spotify-API-Erweiterungen müssen dafür
+ausgeschaltet bleiben. Bei fehlendem Bild erscheint der aktuelle Text mit
+dem Ersatzbild. Beim nächsten Durchlauf nach dem Download wird das Bild
+aktualisiert. Titelwechsel verwerfen veraltete Ergebnisse.
+
+Nach 15 Sekunden stabiler Wiedergabe kann eine absolute nextTrack-URL
+desselben Lautsprechers vorgeladen werden. Ein leeres nextTrack.type ist
+zulässig. Ohne passende URL entfällt das Vorladen. Die Einstellung
+`music_prefetch = False` in sonos_settings.py deaktiviert es nach einem
+Dienstneustart. Der normale asynchrone Abruf und der Cache bleiben aktiv.
+Pause, Stopp, Radio und eine geänderte Warteschlange brechen entfallene
+Anfragen ab. Bei vorzeitigem Titelwechsel läuft ein passender Abruf weiter.
+
+Der lokale Cache unter ~/.cache/music-screen-api/music nutzt SHA256 der
+vollständigen URL als Dateinamen. Geänderte URLs können daher neue Downloads
+auslösen. Maximal 2 MiB pro Bild und 100 MiB insgesamt. Einträge ab 30 Tagen
+werden beim Lesen verworfen. Beim Speichern werden alte Einträge entfernt,
+bei Überschreitung der Grenze zuerst die ältesten. Ein Cache-Schreibfehler
+verhindert die Anzeige nicht.
+
+Bei aktivierter Leistungsmessung zeigen trigger=music_lookup und
+trigger=prefetch die separaten Abrufe. result=ready bedeutet erfolgreich
+geladen. cover=prefetch zeigt die Nutzung eines vorbereiteten oder gerade
+fertig gewordenen Vorabrufs. cover=disk und cover=ram sind lokale Treffer.
+cover=music_pending bezeichnet das vorläufige Bild. Dessen total_ms misst
+nur die erste Anzeige. Für den Vergleich zum früheren synchronen Abruf
+auch den Zeitstempel des abschließenden Updates mit fallback=no beachten.

@@ -30,6 +30,7 @@ class SonosData():
         self.last_webhook = 0
         self.previous_image_uri = None
         self.previous_track = None
+        self.next_image_uri = None
         self.room = sonos_room
         self.session = session
         self.webhook_active = False
@@ -212,12 +213,15 @@ class SonosData():
             self.last_webhook = time.monotonic()
             self.webhook_active = True
         self.status = obj["playbackState"]
+        self.next_image_uri = None
 
         # Don't bother processing the payload unless media is actively playing
         if self.status != "PLAYING":
             return
 
         self.type = obj['currentTrack']['type']
+        if self.type == "track":
+            self.next_image_uri = obj["nextTrack"].get("absoluteAlbumArtUri")
         self.duration = obj['currentTrack']['duration']
 
         if self.type == "line_in":
