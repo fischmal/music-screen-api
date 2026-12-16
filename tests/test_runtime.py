@@ -98,7 +98,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(OSError, "Port in use"):
             await app.main()
         self.webhook.stop.assert_awaited_once()
-        self.controller.return_value.cleanup.assert_called_once()
+        self.controller.return_value.cleanup.assert_called_once_with(wake=False)
 
     async def test_stop_during_startup(self):
         ready = asyncio.Event()
@@ -115,7 +115,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncio.CancelledError):
             await task
         self.webhook.stop.assert_awaited_once()
-        self.controller.return_value.cleanup.assert_called_once()
+        self.controller.return_value.cleanup.assert_called_once_with(wake=True)
 
     async def test_late_desktop(self):
         screen = object()

@@ -208,4 +208,4 @@ class MusicCovers:
             if asyncio.current_task() is self.task:
                 self.task = self.loading = None
                 if self.url == url and self.image is None:
-                    self.retry_at = time.monotonic() + 60
+                    self.retry_at = time.monotonic() + (60 if self.retry_at else 10)

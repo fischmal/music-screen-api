@@ -212,7 +212,8 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
             return ImageTk.PhotoImage(image)
 
         if code_image != None:
-           code_image = ImageTk.PhotoImage(code_image)
+            code_image = ImageTk.PhotoImage(code_image)
+        self.code_image = code_image
 
         display_trackname = sonos_data.trackname or sonos_data.station
 
@@ -329,7 +330,7 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
         self.root.update_idletasks()
         self.show_album(self.show_details, self.show_details_timeout)
 
-    def cleanup(self):
+    def cleanup(self, wake=True):
         """Run cleanup actions."""
-        self.backlight.cleanup()
+        self.backlight.cleanup(wake=wake)
         
