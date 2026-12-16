@@ -4,6 +4,7 @@ it integrates with your local Sonos sytem to display what is currently playing
 """
 import asyncio
 import logging
+import performance as perf
 import os
 import re
 import signal
@@ -68,6 +69,9 @@ async def get_image_data(session, url):
                     "Not a valid image type (%s): %s", content_type, url)
                 return None
             return await response.read()
+    except asyncio.TimeoutError:
+        perf.field("timeout", "yes")
+        _LOGGER.warning("Image request timed out")
     except ClientError as err:
         _LOGGER.warning("Problem connecting to %s [%s]", url, err)
     except Exception as err:
@@ -92,10 +96,15 @@ async def load_cover(session, display, url, source, station):
     key = (url, source, station if source == "radio" else None)
     cached = getattr(display, "_last_cover", None)
     if cached and cached[0] == key and time.monotonic() < cached[1]:
-        return decode_image(cached[2])
+        perf.field("cover", "ram")
+        with perf.stage("decode_ms"):
+            return decode_image(cached[2])
 
-    data = await get_image_data(session, url)
-    image = decode_image(data)
+    perf.field("cover", "network" if url else "missing")
+    with perf.stage("download_ms"):
+        data = await get_image_data(session, url)
+    with perf.stage("decode_ms"):
+        image = decode_image(data)
     if image is not None and len(data) <= MAX_CACHED_BYTES:
         display._last_cover = (key, time.monotonic() + COVER_TTL, data)
     return image
@@ -151,8 +160,9 @@ async def redraw(session, sonos_data, display):
         if sonos_settings.demaster and sonos_data.type not in ["line_in", "TV"]:
             offline = not getattr(
                 sonos_settings, "demaster_query_cloud", False)
-            sonos_data.trackname = await async_demaster.strip_name(sonos_data.trackname, session, offline)
-            sonos_data.album = await async_demaster.strip_name(sonos_data.album, session, offline)
+            with perf.stage("cleanup_ms"):
+                sonos_data.trackname = await async_demaster.strip_name(sonos_data.trackname, session, offline)
+                sonos_data.album = await async_demaster.strip_name(sonos_data.album, session, offline)
 
         if new_track_info or force_update:
             _LOGGER.debug("The new_track_info state is %s and force_update state is %s, resetting display with new information", new_track_info, force_update)
@@ -232,10 +242,12 @@ async def redraw(session, sonos_data, display):
 
             if radio:
                 pil_image = logos.current(sonos_data.station, cover_url)
+                perf.field("cover", "radio_ready" if pil_image is not None else "radio_pending")
             else:
                 pil_image = await load_cover(
                     session, display, cover_url, sonos_data.type, sonos_data.station
                 )
+            perf.field("fallback", "yes" if pil_image is None else "no")
             if pil_image is None and sonos_data.type == "line_in":
                 pil_image = Image.open(sys.path[0] + "/line_in.png")
             elif pil_image is None and sonos_data.type == "TV":
@@ -249,7 +261,8 @@ async def redraw(session, sonos_data, display):
                 if not radio:
                     _LOGGER.warning("Image not available, using default")
 
-            display.update(code_image, pil_image, sonos_data)
+            with perf.stage("display_ms"):
+                display.update(code_image, pil_image, sonos_data)
         else:
             _LOGGER.debug("The new_track_info state is %s, no action taken", new_track_info)
     else:
@@ -330,6 +343,7 @@ async def main():
         loop.add_signal_handler(getattr(signal, signame), task.cancel)
 
     setup_logging()
+    perf.enabled = getattr(sonos_settings, "performance_logging", False) is True
     log_git_hash()
     show_details_timeout = getattr(
         sonos_settings, "show_details_timeout", None)
@@ -380,10 +394,13 @@ async def monitor(session, display, sonos_room):
         await webhook.listen()
         while True:
             if sonos_data.poll_due(POLLING_INTERVAL, WEBHOOK_INTERVAL):
-                await sonos_data.refresh()
-                await redraw(session, sonos_data, display)
+                with perf.measure("poll"):
+                    with perf.stage("api_ms"):
+                        await sonos_data.refresh()
+                    await redraw(session, sonos_data, display)
             elif display.radio_logos.changed:
-                await redraw(session, sonos_data, display)
+                with perf.measure("radio_update"):
+                    await redraw(session, sonos_data, display)
             await asyncio.sleep(1)
     finally:
         display.radio_logos.reset()

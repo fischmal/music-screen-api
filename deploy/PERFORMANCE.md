@@ -1,0 +1,39 @@
+# Coverwechsel auf dem Pi messen
+
+In der privaten sonos_settings.py `performance_logging = True` setzen.
+Die Messung verwendet INFO und läuft ohne zusätzlichen Dienst auf dem Pi.
+Ohne Einstellung oder mit False bleibt sie aus. Nach jeder Änderung
+`systemctl --user restart sonos-display.service` ausführen.
+Bei aktiviertem Standardprotokoll die letzten Messungen so lesen
+
+```bash
+grep 'PERF ' ~/music-screen-api.log | tail -25
+```
+
+Jede Zeile enthält einen Vorgang mit einer laufenden ID. Die IDs beginnen
+bei jedem Dienststart neu. Die PERF-Zeilen enthalten keine Titel oder URLs.
+Das normale Anwendungslog kann weiterhin Metadaten enthalten.
+
+* poll misst ab Beginn der Statusabfrage bis zur Rückkehr aus der Anzeige.
+  api_ms enthält Abruf und Verarbeitung der Antwort. Unveränderte Abfragen
+  erzeugen keine Messzeile. API-Fehler ohne Anzeige stehen im normalen Log.
+* webhook beginnt bei der Verarbeitung des empfangenen Raumstatus.
+  metadata_ms misst die Verarbeitung. cleanup_ms umfasst die Titelbereinigung.
+* cover=network bedeutet Abrufversuch, ram bedeutet Treffer im Covercache.
+  download_ms misst die Wartezeit inklusive Übertragung. timeout=yes kennzeichnet
+  ein abgelaufenes Zeitlimit beim Bildabruf. decode_ms misst das Entpacken.
+  fallback=yes zeigt ein Ersatzbild an, auch bei TV oder Line-In.
+* display_ms enthält die gesamte Aktualisierung. resize_ms misst die
+  Pillow-Skalierung und ui_ms den Rest einschließlich Tk-Bildübergabe und Text.
+  Beide sind bereits in display_ms enthalten. Werte sind Millisekunden.
+* radio_lookup läuft unabhängig im Hintergrund. parent verweist auf den
+  auslösenden Vorgang. source zeigt die gewählte Quelle. download_ms summiert
+  Bildabrufe, die Favoritenabfrage ist nur in total_ms enthalten.
+  radio_pending bezeichnet ein noch fehlendes Bild, radio_ready ein verfügbares.
+  Ein späteres Bild kann über radio_update oder den nächsten Poll erscheinen.
+
+total_ms ist die verstrichene lokale Zeit. Wartezeiten vor der Erkennung
+eines Titelwechsels und die physische Reaktionszeit des Panels fehlen.
+Zeiten paralleler Vorgänge nicht addieren. Für den Vergleich mehrere einzelne
+Titelwechsel mit derselben Quelle und unveränderter CPU-Einstellung messen.
+Nach dem Test wieder deaktivieren, um zusätzliche Logeinträge zu vermeiden.

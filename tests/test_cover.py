@@ -94,6 +94,41 @@ class CoverTests(unittest.IsolatedAsyncioTestCase):
         self.download.assert_not_awaited()
         self.display.update.assert_not_called()
 
+    async def test_timing_cache_and_privacy(self):
+        self.track.type = "track"
+        with patch.object(app.perf, "enabled", True), self.assertLogs("performance") as logs:
+            for _ in range(2):
+                with app.perf.measure("poll"):
+                    await self.redraw()
+        first, second = logs.output
+        self.assertIn("cover=network", first)
+        self.assertIn("download_ms=", first)
+        self.assertIn("cover=ram", second)
+        self.assertNotIn("download_ms=", second)
+        for line in logs.output:
+            for field in ("decode_ms=", "display_ms=", "total_ms="):
+                self.assertIn(field, line)
+            self.assertNotIn(self.track.image_uri, line)
+            self.assertNotIn(self.track.trackname, line)
+
+    async def test_default_and_idle_are_quiet(self):
+        with self.assertNoLogs("performance"):
+            with app.perf.measure("poll"):
+                await self.redraw()
+            self.track.is_track_new.return_value = False
+            with patch.object(app.perf, "enabled", True), app.perf.measure("poll"):
+                await self.redraw()
+
+    def test_timing_nested_resize(self):
+        with patch.object(app.perf, "enabled", True), self.assertLogs("performance") as logs:
+            with patch.object(app.perf.time, "perf_counter", side_effect=[0., 1., 2., 3., 5., 6.]):
+                with app.perf.measure("poll"), app.perf.stage("display_ms"):
+                    with app.perf.stage("resize_ms"):
+                        pass
+        self.assertIn("resize_ms=1000.0", logs.output[0])
+        self.assertIn("ui_ms=3000.0", logs.output[0])
+        self.assertIn("total_ms=6000.0", logs.output[0])
+
     def test_invalid_bytes(self):
         self.assertIsNone(app.decode_image(b"invalid"))
 
@@ -132,6 +167,17 @@ class RadioTests(unittest.IsolatedAsyncioTestCase):
         self.logos = app.RadioLogos(None, self.api, app.decode_image, self.directory)
         self.assertEqual((await self.resolve()).size, (600, 600))
         self.assertEqual(self.fetch.await_count, 4)
+
+    async def test_lookup_has_own_timing(self):
+        self.fetch.return_value = self.png
+        with patch.object(app.perf, "enabled", True), self.assertLogs("performance") as logs:
+            with app.perf.measure("poll"), app.perf.stage("display_ms"):
+                await self.resolve()
+        lookup, frame = logs.output
+        self.assertIn("trigger=radio_lookup", lookup)
+        self.assertIn("source=speaker", lookup)
+        self.assertIn("parent=", lookup)
+        self.assertNotIn("download_ms=", frame)
 
     async def test_original_then_preview(self):
         self.fetch.side_effect = [None, self.rows, TimeoutError(), b"broken", self.png]

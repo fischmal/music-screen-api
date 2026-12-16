@@ -12,6 +12,9 @@ log_file = "~/music-screen-api.log"
 # One of ERROR, WARNING, INFO, DEBUG (in order of least to most verbose)
 log_level = "INFO"
 
+# Log local latency for display updates and radio lookups at INFO level.
+performance_logging = False
+
 # Crop song and album names to remove nonsense such as "Remastered" or "live at"
 demaster = True
 
