@@ -84,3 +84,26 @@ class StateTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.data.next_image_uri, uri)
         await self.data.refresh({"playbackState": "PAUSED_PLAYBACK"})
         self.assertIsNone(self.data.next_image_uri)
+
+    async def test_webhook_silence_and_resume(self):
+        event = {"playbackState": "STOPPED"}
+        await self.data.refresh(event)
+        for seconds in range(1, 134):
+            self.clock.return_value = 100 + seconds
+            if self.data.poll_due(1, 60):
+                await self.data.refresh()
+        self.assertEqual(self.data.poll_count, 6)  # 60, 120, 130, 131, 132, 133
+        self.assertFalse(self.data.webhook_active)
+        await self.data.refresh(event)
+        self.assertTrue(self.data.webhook_active)
+        self.assertEqual(self.data.webhook_count, 2)
+        self.assertFalse(self.data.poll_due(1, 60))
+
+    async def test_failed_control_poll_resumes_fast_mode(self):
+        await self.data.refresh({"playbackState": "STOPPED"})
+        self.clock.return_value += 60
+        self.response.json.side_effect = ClientError()
+        await self.data.refresh()
+        self.assertFalse(self.data.webhook_active)
+        self.clock.return_value += 1
+        self.assertTrue(self.data.poll_due(1, 60))

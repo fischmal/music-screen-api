@@ -88,12 +88,24 @@ class SonosWebhook:
     @brief_error_log
     async def handle_webhook(self, request):
         """Handle a webhook received from node-sonos-http-api."""
-        json = await request.json()
-        if json["type"] == "transport-state":
-            if json["data"]["roomName"] == self.sonos_data.room:
+        try:
+            event = await request.json()
+        except ValueError:
+            return web.Response(status=400, text="Invalid JSON")
+        if not isinstance(event, dict) or not isinstance(event.get("type"), str):
+            return web.Response(status=400, text="Missing event type")
+        if event["type"] == "transport-state":
+            data = event.get("data")
+            if not isinstance(data, dict) or not isinstance(data.get("roomName"), str):
+                return web.Response(status=400, text="Missing room")
+            if data["roomName"] == self.sonos_data.room:
+                state = data.get("state")
+                if not isinstance(state, dict):
+                    return web.Response(status=400, text="Missing state")
                 with perf.measure("webhook"):
                     with perf.stage("metadata_ms"):
-                        await self.sonos_data.refresh(json["data"]["state"])
+                        if not await self.sonos_data.refresh(state):
+                            return web.Response(status=400, text="Invalid state")
                     await self.callback()
         return web.Response(text="OK")
 
