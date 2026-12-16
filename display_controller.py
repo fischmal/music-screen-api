@@ -1,5 +1,6 @@
 """Implementation of the DisplayController class."""
 import logging
+import performance as perf
 import os
 import sys
 import tkinter as tk
@@ -205,7 +206,8 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
             except AttributeError:
                 resample_mode = ImageTk.Image.ANTIALIAS
 
-            image = image.resize((length, length), resample_mode)
+            with perf.stage("resize_ms"):
+                image = image.resize((length, length), resample_mode)
             return ImageTk.PhotoImage(image)
 
         if code_image != None:

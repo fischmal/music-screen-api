@@ -2,6 +2,7 @@
 import copy
 
 import logging
+import performance as perf
 import functools
 from aiohttp import web
 
@@ -87,8 +88,10 @@ class SonosWebhook:
         json = await request.json()
         if json["type"] == "transport-state":
             if json["data"]["roomName"] == self.sonos_data.room:
-                await self.sonos_data.refresh(json["data"]["state"])
-                await self.callback()
+                with perf.measure("webhook"):
+                    with perf.stage("metadata_ms"):
+                        await self.sonos_data.refresh(json["data"]["state"])
+                    await self.callback()
         return web.Response(text="OK")
 
     async def stop(self):

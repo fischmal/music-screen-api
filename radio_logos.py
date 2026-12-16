@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import performance as perf
 import os
 from pathlib import Path
 import tempfile
@@ -80,9 +81,11 @@ class RadioLogos:
         self.changed = False
 
     def _logo(self, data):
-        image = self.decode(data)
+        with perf.stage("decode_ms"):
+            image = self.decode(data)
         if image is not None:
-            image.thumbnail((720, 720))
+            with perf.stage("resize_ms"):
+                image.thumbnail((720, 720))
         return image
 
     def reset(self):
@@ -134,12 +137,18 @@ class RadioLogos:
         return candidates(self.favorites.get(station, ""))
 
     async def _resolve(self, station, url):
+        with perf.measure("radio_lookup"):
+            perf.field("source", "memory" if self.image is not None else "none")
+            await self._lookup(station, url)
+
+    async def _lookup(self, station, url):
         try:
             path = self.directory / (hashlib.sha256(station.encode()).hexdigest() + ".logo")
             try:
                 if self.image is None and path.stat().st_size <= MAX_FILE:
                     self.image = self._logo(path.read_bytes())
                     if self.image is not None:
+                        perf.field("source", "disk")
                         LOG.info("Radio artwork: disk cache for %s", station)
                         self.changed = True
             except OSError:
@@ -148,8 +157,12 @@ class RadioLogos:
             # Always give new track-specific artwork priority over a station logo.
             if url:
                 try:
-                    image = self.decode(await fetch(self.session, url))
+                    with perf.stage("download_ms"):
+                        data = await fetch(self.session, url)
+                    with perf.stage("decode_ms"):
+                        image = self.decode(data)
                     if image is not None:
+                        perf.field("source", "speaker")
                         LOG.info("Radio artwork: playback cover for %s", station)
                         self.image = image
                         self.changed = True
@@ -161,13 +174,15 @@ class RadioLogos:
             for label, candidate in zip(("Sonos 720", "TuneIn", "Sonos preview"),
                                         await self._favorite(station)):
                 try:
-                    data = await fetch(self.session, candidate)
+                    with perf.stage("download_ms"):
+                        data = await fetch(self.session, candidate)
                     image = self._logo(data)
                 except (ClientError, asyncio.TimeoutError, ValueError):
                     continue
                 if image is not None:
                     self.image = image
                     self.changed = True
+                    perf.field("source", label.replace(" ", "_"))
                     save(self.directory, path, data)
                     LOG.info("Station logo cached for %s via %s", station, label)
                     return
