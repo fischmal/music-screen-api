@@ -5,7 +5,7 @@ Nur deploy/backup.py wird dort gebraucht. Die Quelle ist der Benutzer admin
 auf dem Pi. Der Hostschlüssel muss bereits geprüft und in known_hosts
 hinterlegt sein. Für einen unter Alias gespeicherten Schlüssel zusätzlich
 `--host-key-alias ALIAS` angeben. SSH verwendet eine Verbindung. Auf dem Pi
-müssen die Dateien für admin lesbar sein. Dort ist kein sudo erforderlich.
+müssen die Dateien bis auf die Eco-Rücknahmedatei für admin lesbar sein.
 
 ```bash
 python3 backup.py --backup HOST
@@ -39,9 +39,9 @@ python3 backup.py --verify ORDNER
 tar -xOf ORDNER/installation.tar.gz inventory.json | less
 ```
 
-Die Probe schreibt 17 ausgewählte Pflichtdateien in ein privates temporäres
+Die Probe schreibt die ausgewählten Pflichtdateien in ein privates temporäres
 Verzeichnis und prüft unter anderem die Konfigurationssyntax. Gesicherter
-Code wird dabei nicht ausgeführt. Nur für das neue Trixie-Format.
+Code wird dabei nicht ausgeführt. Format 1 prüft weiterhin 17 Dateien ohne Profilnachweis. Das ältere Raspbian-Archiv hat ein anderes Format.
 Für einen neuen Pi zunächst eine vertrauenswürdige Sicherung auswählen,
 dann auf dem Backup-Host mit einem noch freien Dateinamen arbeiten.
 
@@ -62,3 +62,53 @@ python3 deploy/install.py --apply --restore ~/restored-settings.py
 Dies stellt die Anzeigeeinstellungen wieder her. Individuelle Anpassungen
 an Node, systemd oder Bootdateien separat vergleichen und gezielt übernehmen.
 Die Sicherung der gesamten Projekte dient auch der manuellen Wiederherstellung.
+
+## Format 2 ab PR 18
+
+Auf dem Backup-Host das aktualisierte deploy/backup.py verwenden. Für den
+vollständig reduzierten Desktop einschließlich aller drei Profile:
+
+```bash
+python3 backup.py --backup HOST --host-key-alias ALIAS --ask-sudo --require-full-profile
+python3 backup.py --verify ORDNER --require-full-profile
+tar -xOf ORDNER/installation.tar.gz inventory.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["profiles"])'
+```
+
+Ohne Hostalias die Option samt Wert entfernen. Auf einem vertrauenswürdigen
+Backup-Host fragt --ask-sudo zuerst verdeckt nach dem sudo-Passwort des
+Pi-Benutzers admin. Danach kann SSH separat das Anmeldepasswort verlangen.
+Das erste Passwort wird über die SSH-Standardeingabe übertragen. Es steht
+weder in der Kommandozeile noch im Archiv. Nur zum Lesen von
+/var/lib/sonos-display-eco/state.json wird sudo mit /usr/bin/cat aufgerufen.
+Ohne --ask-sudo wird bei Bedarf sudo -n versucht. Fehlende Berechtigung
+bricht die Sicherung ab. Rechte der Originaldatei unverändert lassen.
+
+Die Probe prüft 23 Basisdateien und bei vollständigem Profil 13 weitere
+Dateien sowie das exakte Ziel des CPU-Autostartlinks, ohne ihm zu folgen.
+Das Inventar beschreibt die vorgefundenen dauerhaften Konfigurationen im
+Standardpfad /home/admin/.config, keine Laufzeitmessung. Temporäre Regeln
+unter /run und abweichende XDG-Pfade sind nicht enthalten. Ohne
+--require-full-profile dürfen ganze Profile fehlen. Unvollständige
+Audio-Regelsätze oder abweichende Eco- und Kiosk-Rücknahmedaten führen
+auch dann zum Abbruch. Alte Trixie-Archive ohne strenge Option prüfen.
+
+### Profile auf einem frischen Pi wieder einrichten
+
+Nach der Basisinstallation die Angaben in inventory.json vergleichen.
+Die gesicherten Zustandsdateien dokumentieren die ursprüngliche Installation.
+Keine alten Systemdateien, Autostarts oder Rücknahmedaten pauschal über das
+neue System kopieren. Die Skripte sichern beim Anwenden den neuen Ausgangszustand.
+Für eco-plus mit Bluetooth-Sperre, reduziertem Desktop, ausgeblendeter
+Bildschirmtastatur und sechs Audio-Regeln als admin im Desktop-Konto:
+
+```bash
+cd ~/music-screen-api &&
+python3 deploy/kiosk.py --apply --no-keyboard &&
+python3 deploy/audio.py --apply &&
+sudo /usr/bin/python3 -I deploy/eco.py --apply eco-plus --bluetooth-off --lean-desktop &&
+sudo reboot
+```
+
+Bei anderen Profilen die Optionen anhand von [ECO.md](ECO.md) anpassen.
+Nach Neustart mit deploy/diagnose.sh sowie den Vorschauen von audio.py und
+eco.py prüfen. Cover, Standby und Aufwachen am Gerät testen.
