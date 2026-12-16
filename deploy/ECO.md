@@ -107,3 +107,38 @@ Die Sicherung liegt unter $XDG_CONFIG_HOME/sonos-display/kiosk.json
 Das separate systemweite --lean-desktop erkennt auch pcmanfm-pi.
 Bei aktivem Eco-Profil zuerst mit deploy/eco.py --restore zurücksetzen
 und danach das gewünschte Profil erneut anwenden. Ein Neustart am Ende genügt.
+
+## Optionales Profil ohne lokales PipeWire
+
+Nur für einen dedizierten Desktop-Benutzer, der weder lokales Audio noch
+PipeWire-Kamera oder Bildschirmfreigabe benötigt. Alle Sitzungen dieses
+Benutzers sind betroffen. Laufende Streams werden beim Test unterbrochen.
+In PuTTY als Desktop-Benutzer ohne sudo ausführen.
+
+```bash
+cd ~/music-screen-api
+python3 deploy/audio.py
+python3 deploy/audio.py --test
+```
+
+Der Test stoppt filter-chain, wireplumber, pipewire und pipewire-pulse
+sowie beide PipeWire-Sockets. Eigene systemd-Drop-ins unter
+$XDG_RUNTIME_DIR/systemd/user verhindern erneute Starts bis zum Neustart
+oder Ende der Benutzerlaufzeit. Bestehende Aktivierungen bleiben erhalten.
+Zur Kontrolle die Vorschau wiederholen. Alle sechs Einheiten sollten
+inactive sein. Sonos-Wiedergabe, Coverwechsel, Standby und Aufwachen prüfen.
+
+Bei erfolgreichem Test übernimmt `python3 deploy/audio.py --apply` das
+Profil dauerhaft unter ~/.config/systemd/user (bzw. XDG_CONFIG_HOME).
+Danach neu starten und erneut prüfen. Temporäre Regeln verfallen dabei.
+Für die Rücknahme beider Varianten:
+
+```bash
+cd ~/music-screen-api
+python3 deploy/audio.py --restore && sudo reboot
+```
+
+Die Rücknahme entfernt nur unveränderte eigene Regeln. Der Neustart
+stellt den normalen Autostart wieder her. CPU-Profil, Bluetooth, Kiosk,
+Kernel-Audio und die Sonos-Dienste bleiben unverändert. Weniger Prozesse
+allein belegen keine Stromersparnis.
