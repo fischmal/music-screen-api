@@ -6,7 +6,7 @@ import asyncio
 import logging
 import re
 import time
-from urllib.parse import urljoin
+from urllib.parse import quote
 import sonos_settings
 
 from aiohttp import ClientError, ClientTimeout
@@ -15,6 +15,15 @@ from aiohttp import ClientError, ClientTimeout
 _LOGGER = logging.getLogger(__name__)
 
 WEBHOOK_TIMEOUT = 130
+
+
+def checked_room(value):
+    """Keep the original Unicode name, but reject paths and malformed input."""
+    if (not isinstance(value, str) or not value.strip() or not value.isprintable()
+            or value.strip() in (".", "..") or "/" in value or "\\" in value
+            or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", value.lstrip())):
+        raise ValueError("Invalid Sonos room")
+    return value
 
 
 class SonosData():
@@ -31,7 +40,7 @@ class SonosData():
         self.previous_image_uri = None
         self.previous_track = None
         self.next_image_uri = None
-        self.room = sonos_room
+        self.room = checked_room(sonos_room)
         self.session = session
         self.webhook_active = False
         self._speaker_uri = None
@@ -60,7 +69,13 @@ class SonosData():
 
     def set_room(self, room):
         """Change the actively monitored room."""
+        room = checked_room(room)
+        if room == self.room:
+            return
         self.room = room
+        self._speaker_uri = None
+        self.webhook_active = False
+        self.last_poll = self.last_webhook = self.retry_at = self.failures = 0
         _LOGGER.info("Monitoring room: %s", room)
 
     def get_speaker_uri(self, json_data):
@@ -185,8 +200,8 @@ class SonosData():
             if polling:
                 self.last_poll = time.monotonic()
                 base = f"http://{self.api_host}:{self.api_port}"
-                url = urljoin(base, f"{room}/state")
-                async with self.session.get(url, timeout=ClientTimeout(total=4)) as response:
+                url = f"{base}/{quote(room, safe='')}/state"
+                async with self.session.get(url, timeout=ClientTimeout(total=4), allow_redirects=False) as response:
                     response.raise_for_status()
                     payload = await response.json()
                 if webhook_before != self.last_webhook or room != self.room:
