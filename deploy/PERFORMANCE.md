@@ -84,3 +84,13 @@ Bildobjekt. Der Dateicache enthält die validierten Originaldaten. Ein
 für die Pixel benötigen. Die Grenzwerte sind kein Gesamtlimit für den
 Speicher des Prozesses. Abgelehnte Bilder nutzen den vorhandenen
 Ersatzbild- oder Senderlogo-Pfad. Caches müssen nicht geleert werden.
+
+## Gleichzeitige Aktualisierungen
+
+Abfragen, lokale Webhooks und Ergebnisse aus dem Covercache teilen sich
+pro Display eine Sperre für die Darstellung. Statusmeldungen können während
+eines Downloads eintreffen. Bei geändertem Titel, Cover oder Wiedergabestatus
+bricht die nächste Aktualisierung überholte Vorbereitungen ab. Verspätete
+Resultate werden vor der Anzeige nochmals mit dem aktuellen Stand verglichen.
+Eine identische Statusmeldung unterbricht einen laufenden Abruf nicht.
+Das Aktivieren eines Webhooks ist dafür nicht erforderlich.

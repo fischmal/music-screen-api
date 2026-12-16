@@ -3,6 +3,7 @@ This file is for use with the Pimoroni HyperPixel 4.0 Square (Non Touch) High Re
 it integrates with your local Sonos sytem to display what is currently playing
 """
 import asyncio
+from copy import copy
 import logging
 import performance as perf
 import os
@@ -106,7 +107,7 @@ def decode_image(data):
         return None
 
 
-async def load_cover(session, display, url, source, station):
+async def load_cover(session, display, url, source, station, prepare):
     key = (url, source, station if source == "radio" else None)
     cached = getattr(display, "_last_cover", None)
     if cached and cached[0] == key and time.monotonic() < cached[1]:
@@ -116,7 +117,7 @@ async def load_cover(session, display, url, source, station):
 
     perf.field("cover", "network" if url else "missing")
     with perf.stage("download_ms"):
-        data = await get_image_data(session, url)
+        data = await prepare(get_image_data(session, url))
     with perf.stage("decode_ms"):
         image = decode_image(data)
     if image is not None and len(data) <= MAX_IMAGE:
@@ -124,8 +125,56 @@ async def load_cover(session, display, url, source, station):
     return image
 
 
+def frame_key(data):
+    return tuple(getattr(data, name, None) for name in (
+        "room", "status", "type", "station", "previous_track", "trackname",
+        "artist", "album", "uri", "image_uri"))
+
+
+class SupersededFrame(Exception):
+    """A newer playback state arrived while preparing this frame."""
+
+
 async def redraw(session, sonos_data, display):
-    """Redraw the screen with current data."""
+    """Serialize renders without delaying status updates or cancelling the monitor."""
+    if not hasattr(display, "_render_lock"):
+        display._render_lock = asyncio.Lock()
+        display._render_task = None
+        display._render_pending = False
+
+    active = display._render_task
+    if active and not active.done() and display._render_key != frame_key(sonos_data):
+        active.cancel()
+
+    async with display._render_lock:
+        # A queued caller reads the latest state after acquiring the lock.
+        key = display._render_key = frame_key(sonos_data)
+
+        async def prepare(operation):
+            task = display._render_task = asyncio.create_task(operation)
+            try:
+                # A child cancellation supersedes this frame. Parent cancellation
+                # must still propagate during service shutdown.
+                await asyncio.wait({task})
+                if task.cancelled():
+                    raise SupersededFrame
+                result = task.result()
+                if key != frame_key(sonos_data):
+                    raise SupersededFrame
+                return result
+            finally:
+                display._render_task = None
+                if not task.done():
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+
+        try:
+            await render_frame(session, sonos_data, display, prepare)
+        except SupersededFrame:
+            _LOGGER.debug("Discarded superseded frame")
+
+
+async def render_frame(session, sonos_data, display, prepare):
     music = getattr(display, "music_covers", None)
     if music and (sonos_data.status != "PLAYING" or sonos_data.type != "track"
                   or show_spotify_albumart or show_spotify_code or not speaker(sonos_data.image_uri)):
@@ -173,7 +222,10 @@ async def redraw(session, sonos_data, display):
     # see if something is playing
     if sonos_data.status == "PLAYING":
         new_track_info = sonos_data.is_track_new()
-        force_update = bool((music and music.changed) or (radio and logos.needs_update()))
+        force_update = bool(display._render_pending or (music and music.changed)
+                            or (radio and logos.needs_update()))
+        # Cleanup may await network responses. Never write cleaned text back to live state.
+        sonos_data = copy(sonos_data)
 
         if not new_track_info:
             # Ensure the album frame is displayed in case the current track was paused, seeked, etc
@@ -182,15 +234,17 @@ async def redraw(session, sonos_data, display):
                 force_update = True
                 display.show_album()
 
-        # slim down the album and track names
-        if sonos_settings.demaster and sonos_data.type not in ["line_in", "TV"]:
-            offline = not getattr(
-                sonos_settings, "demaster_query_cloud", False)
-            with perf.stage("cleanup_ms"):
-                sonos_data.trackname = await async_demaster.strip_name(sonos_data.trackname, session, offline)
-                sonos_data.album = await async_demaster.strip_name(sonos_data.album, session, offline)
-
         if new_track_info or force_update:
+            # A cancelled render already consumed is_track_new(). Retry on recovery.
+            display._render_pending = True
+            # slim down the album and track names
+            if sonos_settings.demaster and sonos_data.type not in ["line_in", "TV"]:
+                offline = not getattr(
+                    sonos_settings, "demaster_query_cloud", False)
+                with perf.stage("cleanup_ms"):
+                    sonos_data.trackname = await prepare(async_demaster.strip_name(sonos_data.trackname, session, offline))
+                    sonos_data.album = await prepare(async_demaster.strip_name(sonos_data.album, session, offline))
+
             _LOGGER.debug("The new_track_info state is %s and force_update state is %s, resetting display with new information", new_track_info, force_update)
 
             if sonos_data.artist != "" and sonos_data.trackname !="":
@@ -241,7 +295,7 @@ async def redraw(session, sonos_data, display):
                             spotify_code_url = None
 
                         if spotify_code_url != None:
-                            code_data = await get_image_data(session, spotify_code_url)
+                            code_data = await prepare(get_image_data(session, spotify_code_url))
                             if code_data:
                                 code_image = decode_image(code_data)
                             else:
@@ -273,7 +327,7 @@ async def redraw(session, sonos_data, display):
                 perf.field("cover", "radio_ready" if pil_image is not None else "radio_pending")
             else:
                 pil_image = await load_cover(
-                    session, display, cover_url, sonos_data.type, sonos_data.station
+                    session, display, cover_url, sonos_data.type, sonos_data.station, prepare
                 )
             fallback = pil_image is None
             perf.field("fallback", "yes" if fallback else "no")
@@ -295,8 +349,7 @@ async def redraw(session, sonos_data, display):
                 pil_image.load()
             with perf.stage("display_ms"):
                 display.update(code_image, pil_image, sonos_data)
-        else:
-            _LOGGER.debug("The new_track_info state is %s, no action taken", new_track_info)
+            display._render_pending = False
     else:
         display.hide_album()
 

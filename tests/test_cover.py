@@ -458,3 +458,80 @@ class ImageLimitTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(hasattr(display, "_last_cover"))
             await app.redraw(None, track, display)
             self.assertEqual(display.update.call_args.args[1].size, (720, 720))
+
+
+class ConcurrentFrameTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        import asyncio
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+        self.frames = []
+        self.display = SimpleNamespace(is_showing=True, hide_album=Mock(),
+            update=lambda code, image, data: self.frames.append((data.trackname, image.getpixel((0, 0)))))
+        self.data = SimpleNamespace(status="PLAYING", trackname="A", type="track",
+                                    artist="Artist", station="", image_uri="a",
+                                    is_track_new=Mock(return_value=True))
+        self.cancelled = False
+
+        async def fetch(session, url):
+            if url == "a":
+                self.started.set()
+                try:
+                    await self.release.wait()
+                except asyncio.CancelledError:
+                    # Even a late result from a transport that ignores cancellation must be dropped.
+                    self.cancelled = True
+            buf = BytesIO()
+            Image.new("RGB", (2, 2), "red" if url == "a" else "blue").save(buf, "PNG")
+            return buf.getvalue()
+
+        self.enterContext(patch.object(app, "get_image_data", side_effect=fetch))
+        self.first = asyncio.create_task(app.redraw(None, self.data, self.display))
+        await asyncio.wait_for(self.started.wait(), 2)
+
+    async def finish(self):
+        import asyncio
+        await asyncio.wait_for(app.redraw(None, self.data, self.display), 2)
+        await self.first
+        self.assertIsNone(self.display._render_task)
+        self.assertFalse(self.display._render_lock.locked())
+
+    async def test_new_title_wins_over_late_cover(self):
+        self.data.trackname = "B"
+        self.data.image_uri = "b"
+        await self.finish()
+        self.assertTrue(self.cancelled)
+        self.assertEqual(self.frames, [("B", (0, 0, 255))])
+        self.assertEqual(self.display._last_cover[0][0], "b")
+
+    async def test_pause_discards_pending_cover(self):
+        self.data.status = "PAUSED_PLAYBACK"
+        await self.finish()
+        self.display.hide_album.assert_called_once()
+        self.assertEqual(self.frames, [])
+        self.assertFalse(hasattr(self.display, "_last_cover"))
+
+    async def test_same_title_does_not_cancel(self):
+        self.data.is_track_new.return_value = False
+        self.release.set()
+        await self.finish()
+        self.assertFalse(self.cancelled)
+        self.assertEqual(self.frames, [("A", (255, 0, 0))])
+
+    async def test_shutdown_propagates(self):
+        import asyncio
+        self.first.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await self.first
+        self.assertTrue(self.cancelled)
+        self.assertFalse(self.display._render_lock.locked())
+        self.assertEqual(self.frames, [])
+
+    async def test_room_change_without_callback(self):
+        self.data.room = "Bad"
+        self.release.set()
+        await self.first
+        self.assertEqual(self.frames, [])
+        self.data.is_track_new.return_value = False
+        await self.finish()
+        self.assertEqual(self.frames, [("A", (255, 0, 0))])
