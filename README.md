@@ -1,5 +1,7 @@
 # Music screen
 
+**Sonos-Display im Fork** · [Übergabe](HANDOVER.md) · [Roadmap und PR-Historie](ROADMAP.md) · [Arbeitsanleitung](AGENTS.md) · [Betrieb unter Trixie](deploy/README.md)
+
 A set of scripts to display current and recent music information.
 
 It uses either the Pimoroni wHAT e-ink display to display track information; or the Pimoroni HyperPixel 4.0 Square (Non Touch) High Res display to display full colour album art.
