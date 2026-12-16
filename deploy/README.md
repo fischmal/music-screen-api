@@ -195,18 +195,34 @@ sudo systemctl restart sonos-http-api.service
 Nach dem Start im überwachten Raum die Wiedergabe wechseln und prüfen:
 
 ```bash
-curl -fsS http://127.0.0.1:8080/status | jq '{room,status,webhook_active,webhook_count,poll_count}'
+curl -fsS http://127.0.0.1:8080/status | jq '{room,status,webhook_active,webhook_count,poll_count,poll_interval_s,webhook_miss_count}'
 ```
 
 webhook_count zählt gültige transport-state-Ereignisse für den eingestellten
 Raum, poll_count zählt Abfrageversuche seit dem Start der Anzeige.
 Konfiguriert und aktiv sind unterschiedliche Zustände. Bis zum ersten
-gültigen Ereignis wird im Sekundentakt abgefragt. Danach erfolgt nach
-60 Sekunden ohne Update eine Kontrollabfrage. Nach 130 Sekunden ohne
-passendes Ereignis beginnt wieder das normale Polling, auch bei langen
-Titeln oder im Standby. Ein neuer gültiger Webhook schaltet wieder um.
-Bei API-Fehlern gilt die bisherige Wiederholungslogik ab dem ersten
-fehlgeschlagenen Poll. Die Ausfallerkennung kann daher später einsetzen.
+gültigen Ereignis und nach einem Raumwechsel wird sekündlich abgefragt.
+Danach bleibt der Webhook-Modus auch bei langen Pausen aktiv. Das Feld
+webhook_active zeigt den Betriebsmodus und bestätigt keine dauerhafte Verbindung.
+
+| Zustand | poll_interval_s |
+| --- | ---: |
+| Noch kein passender Webhook oder Rückfall | 1 |
+| Wiedergabe mit Webhook | 10 |
+| Pause oder Stopp mit Webhook | 30 |
+| API-Fehler mit gestaffelten Wiederholungen | null |
+
+Die Zeit läuft ab der letzten Abfrage oder passenden Meldung. Webhooks
+werden sofort verarbeitet. Bei ausbleibendem Webhook kann ein Start aus
+dem Standby bis zur nächsten Kontrolle rund 30 Sekunden, eine Pause oder
+ein Titelwechsel rund 10 Sekunden zuzüglich Verarbeitung dauern. Ein
+durch die Kontrolle erkannter Status- oder Titelwechsel wird sofort
+übernommen. webhook_miss_count zählt diese Abweichungen, keine nachweislich
+verlorenen Netzwerkpakete. Bis zur nächsten gültigen Meldung läuft dann
+wieder das sekündliche Polling. Fortschritt, Lautstärke, Cover-URL und
+Warteschlange allein lösen keinen Rückfall aus. Bei API-Fehlern gilt die
+bisherige Wiederholungslogik ab der ersten fehlgeschlagenen Abfrage.
+
 Für einen Vergleich die Differenz der Zähler über dieselbe Zeit bei
 vergleichbarer Wiedergabe bestimmen. Die Zähler messen keine Leistung in Watt.
 

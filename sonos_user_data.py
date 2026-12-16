@@ -14,7 +14,8 @@ from aiohttp import ClientError, ClientTimeout
 
 _LOGGER = logging.getLogger(__name__)
 
-WEBHOOK_TIMEOUT = 130
+PLAYING_CHECK_SECONDS = 10
+IDLE_CHECK_SECONDS = 30
 
 
 def checked_room(value):
@@ -44,6 +45,8 @@ class SonosData():
         self.session = session
         self.poll_count = 0
         self.webhook_count = 0
+        self.webhook_miss_count = 0
+        self._event_track = None
         self.webhook_active = False
         self._speaker_uri = None
         self._track_is_new = True
@@ -222,6 +225,16 @@ class SonosData():
                 _LOGGER.warning("Sonos API unavailable (%s), retry in %ds", type(err).__name__, delay)
             return False
 
+        if polling and self.webhook_active:
+            # Silence is expected during long tracks and pauses. Compare only
+            # playback identity, not elapsed time, volume, queue or artwork URLs.
+            missed = self.status != obj["playbackState"]
+            if not missed and self.status == "PLAYING":
+                missed = self._event_track != track_identity(obj)
+            if missed:
+                self.webhook_active = False
+                self.webhook_miss_count += 1
+                _LOGGER.warning("Playback change detected by control poll, resuming fast polling")
         if self.failures:
             _LOGGER.info("Sonos state available after %d failed polls", self.failures)
             self.failures = 0
@@ -231,6 +244,7 @@ class SonosData():
                 _LOGGER.info("Switching to webhook updates")
             self.webhook_count += 1
             self.last_webhook = time.monotonic()
+            self._event_track = track_identity(obj)
             self.webhook_active = True
         self.status = obj["playbackState"]
         self.next_image_uri = None
@@ -282,16 +296,28 @@ class SonosData():
         self._track_is_new = True
         return True
 
-    def poll_due(self, interval, webhook_interval):
+    @property
+    def poll_interval(self):
+        if self.failures:
+            return None  # retry_at controls error recovery
+        if not self.webhook_active:
+            return 1
+        if self.status in ("STOPPED", "PAUSED_PLAYBACK"):
+            return IDLE_CHECK_SECONDS
+        return PLAYING_CHECK_SECONDS
+
+    def poll_due(self):
         now = time.monotonic()
-        if self.webhook_active and now - self.last_webhook >= WEBHOOK_TIMEOUT:
-            _LOGGER.warning("Webhook activity timed out, falling back to polling")
-            self.webhook_active = False
         if self.failures:
             return now >= self.retry_at
-        return not self.last_update or now - self.last_update >= (
-            webhook_interval if self.webhook_active else interval
-        )
+        return not self.last_update or now - self.last_update >= self.poll_interval
+
+
+def track_identity(state):
+    if state["playbackState"] == "PLAYING":
+        track = state["currentTrack"]
+        return tuple(track.get(key) for key in ("type", "uri", "stationName", "title", "artist", "album"))
+    return None
 
 
 def normalize_state(data):

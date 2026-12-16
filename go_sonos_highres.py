@@ -46,8 +46,6 @@ if show_spotify_code or show_spotify_albumart:
 
 ###############################################################################
 # Global variables and setup
-POLLING_INTERVAL = 1
-WEBHOOK_INTERVAL = 60
 API_STANDBY_FAILURES = 6
 
 # Hold only the last compressed cover. A stable URL can change its contents.
@@ -481,7 +479,7 @@ async def monitor(session, display, sonos_room):
     try:
         await webhook.listen()
         while True:
-            if sonos_data.poll_due(POLLING_INTERVAL, WEBHOOK_INTERVAL):
+            if sonos_data.poll_due():
                 with perf.measure("poll"):
                     with perf.stage("api_ms"):
                         await sonos_data.refresh()

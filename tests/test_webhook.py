@@ -101,3 +101,6 @@ class LocalControlTests(unittest.IsolatedAsyncioTestCase):
             info = await resp.json()
         self.assertEqual((info["poll_count"], info["webhook_count"]), (0, 3))
         self.assertEqual(self.handler.callback.await_count, 3)
+        self.assertEqual(info["poll_interval_s"], 30)
+        self.assertEqual(info["webhook_miss_count"], 0)
+        self.assertNotIn("_event_track", info)
