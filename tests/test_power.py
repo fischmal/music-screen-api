@@ -1,3 +1,5 @@
+from unittest.mock import patch
+from deploy.power_test import read_boot
 import unittest
 from deploy.power_test import compare, measure
 
@@ -28,3 +30,20 @@ class PowerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare(old, old)
         self.assertEqual(compare(old, dict(old, boot="b", boot_seconds=0)), -20.83)
+
+    @patch("deploy.power_test.subprocess.check_output")
+    def test_late_journal_uses_kernel_ring(self, run):
+        run.side_effect = ["[8.0] Linux", BOOT + "[14.0] Undervoltage detected!\n[17.0] Voltage normalised"]
+        data = read_boot(300)
+        self.assertEqual(data["source"], "dmesg")
+        self.assertEqual(data["boot_seconds"], 3)
+
+    @patch("deploy.power_test.subprocess.check_output")
+    def test_no_false_zero(self, run):
+        run.side_effect = ["", "[9.0] Linux"]
+        with self.assertRaisesRegex(ValueError, "Keine Messung"):
+            read_boot(300)
+
+    def test_comma(self):
+        data = measure(" [ 0,001] Linux\n [ 8,25] Undervoltage detected!", 200)
+        self.assertEqual(data["boot_seconds"], 171.75)
