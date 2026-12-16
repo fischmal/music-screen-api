@@ -173,3 +173,48 @@ Bei PLAYING erscheint auch derselbe Titel wieder, bei Pause oder Stopp
 bleibt die Anzeige dunkel. Im Protokoll steht beim Abschalten einmal
 „Display standby after 6 failed Sonos polls“. Die Wiedergabe am Lautsprecher
 wird dabei nicht gesteuert.
+
+## Optionale lokale Webhooks
+
+Für die lokale node-sonos-http-api unter ~/node-sonos-http-api mit HTTP
+auf 127.0.0.1:5005. Ein Update allein ändert die Einstellungen nicht.
+Der Helfer setzt in der privaten settings.json ausschließlich den Schlüssel
+webhook auf http://127.0.0.1:8080/ und formatiert JSON neu (Dateimodus 0600).
+Abweichende Ziele werden nicht überschrieben. Vorher sichern. Als
+Desktop-Benutzer starten. Die erste Zeile nach dem Verzeichniswechsel
+zeigt die aktuelle Konfiguration. Die API beim Einschalten zuletzt starten.
+
+```bash
+cd ~/music-screen-api &&
+python3 deploy/webhook.py &&
+systemctl --user restart sonos-display.service &&
+python3 deploy/webhook.py --apply &&
+sudo systemctl restart sonos-http-api.service
+```
+
+Nach dem Start im überwachten Raum die Wiedergabe wechseln und prüfen:
+
+```bash
+curl -fsS http://127.0.0.1:8080/status | jq '{room,status,webhook_active,webhook_count,poll_count}'
+```
+
+webhook_count zählt gültige transport-state-Ereignisse für den eingestellten
+Raum, poll_count zählt Abfrageversuche seit dem Start der Anzeige.
+Konfiguriert und aktiv sind unterschiedliche Zustände. Bis zum ersten
+gültigen Ereignis wird im Sekundentakt abgefragt. Danach erfolgt nach
+60 Sekunden ohne Update eine Kontrollabfrage. Nach 130 Sekunden ohne
+passendes Ereignis beginnt wieder das normale Polling, auch bei langen
+Titeln oder im Standby. Ein neuer gültiger Webhook schaltet wieder um.
+Bei API-Fehlern gilt die bisherige Wiederholungslogik ab dem ersten
+fehlgeschlagenen Poll. Die Ausfallerkennung kann daher später einsetzen.
+Für einen Vergleich die Differenz der Zähler über dieselbe Zeit bei
+vergleichbarer Wiedergabe bestimmen. Die Zähler messen keine Leistung in Watt.
+
+Rücknahme für genau dieses lokale Ziel (auch wenn es vorher schon gesetzt war):
+
+```bash
+cd ~/music-screen-api &&
+python3 deploy/webhook.py --disable &&
+sudo systemctl restart sonos-http-api.service &&
+systemctl --user restart sonos-display.service
+```

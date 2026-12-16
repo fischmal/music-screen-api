@@ -42,6 +42,8 @@ class SonosData():
         self.next_image_uri = None
         self.room = checked_room(sonos_room)
         self.session = session
+        self.poll_count = 0
+        self.webhook_count = 0
         self.webhook_active = False
         self._speaker_uri = None
         self._track_is_new = True
@@ -198,6 +200,7 @@ class SonosData():
         room = self.room
         try:
             if polling:
+                self.poll_count += 1
                 self.last_poll = time.monotonic()
                 base = f"http://{self.api_host}:{self.api_port}"
                 url = f"{base}/{quote(room, safe='')}/state"
@@ -205,18 +208,19 @@ class SonosData():
                     response.raise_for_status()
                     payload = await response.json()
                 if webhook_before != self.last_webhook or room != self.room:
-                    return
+                    return False
             obj = normalize_state(payload)
         except (ClientError, asyncio.TimeoutError, ValueError) as err:
             if not polling or webhook_before != self.last_webhook or room != self.room:
-                return
+                return False
+            self.webhook_active = False
             self.status = "API error"
             self.failures += 1
             delay = 2 ** min(self.failures - 1, 3)
             self.retry_at = time.monotonic() + delay
             if self.failures <= 4 or self.failures % 30 == 0:
                 _LOGGER.warning("Sonos API unavailable (%s), retry in %ds", type(err).__name__, delay)
-            return
+            return False
 
         if self.failures:
             _LOGGER.info("Sonos state available after %d failed polls", self.failures)
@@ -225,6 +229,7 @@ class SonosData():
         if not polling:
             if not self.webhook_active:
                 _LOGGER.info("Switching to webhook updates")
+            self.webhook_count += 1
             self.last_webhook = time.monotonic()
             self.webhook_active = True
         self.status = obj["playbackState"]
@@ -232,7 +237,7 @@ class SonosData():
 
         # Don't bother processing the payload unless media is actively playing
         if self.status != "PLAYING":
-            return
+            return True
 
         self.type = obj['currentTrack']['type']
         if self.type == "track":
@@ -254,7 +259,7 @@ class SonosData():
             track_id = self.set_track_info(obj)
 
             if not track_id:
-                return
+                return True
 
             album_art_uri = obj['currentTrack'].get('albumArtUri', "")
             speaker_uri = self.get_speaker_uri(obj)
@@ -270,11 +275,12 @@ class SonosData():
         elif self.image_uri != self.previous_image_uri:
             _LOGGER.debug("Updated image URI: %s", self.image_uri)
         else:
-            return
+            return True
 
         self.previous_image_uri = self.image_uri
         self.previous_track = track_id
         self._track_is_new = True
+        return True
 
     def poll_due(self, interval, webhook_interval):
         now = time.monotonic()

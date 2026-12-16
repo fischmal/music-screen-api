@@ -71,3 +71,33 @@ class LocalControlTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(res.status, 200)
         self.handler.callback.assert_awaited_once()
         self.assertTrue(self.data.webhook_active)
+
+    async def test_unrelated_notifications_do_not_slow_polling(self):
+        for event in ({"type": "volume-change"}, {"type": "topology-change"},
+                      {"type": "transport-state", "data": {"roomName": "Bad"}}):
+            async with self.client.post(self.base + "/", json=event) as resp:
+                self.assertEqual(resp.status, 200)
+        self.assertFalse(self.data.webhook_active)
+        self.handler.callback.assert_not_awaited()
+        self.assertEqual(self.data.webhook_count, 0)
+
+    async def test_invalid_notification_preserves_state(self):
+        for state in (None, {}, {"playbackState": "PLAYING"}):
+            event = {"type": "transport-state", "data": {"roomName": "Küche", "state": state}}
+            async with self.client.post(self.base + "/", json=event) as resp:
+                self.assertEqual(resp.status, 400)
+        self.handler.callback.assert_not_awaited()
+        self.assertFalse(self.data.webhook_active)
+        self.http.get.assert_not_called()
+
+    async def test_transport_to_standby(self):
+        for status in ("PLAYING", "PAUSED_PLAYBACK", "STOPPED"):
+            state = {"playbackState": status, "currentTrack": {"type": "radio", "stationName": "Fritz"}}
+            event = {"type": "transport-state", "data": {"roomName": "Küche", "state": state}}
+            async with self.client.post(self.base + "/", json=event) as resp:
+                self.assertEqual(resp.status, 200)
+            self.assertEqual(self.data.status, status)
+        async with self.client.get(self.base + "/status") as resp:
+            info = await resp.json()
+        self.assertEqual((info["poll_count"], info["webhook_count"]), (0, 3))
+        self.assertEqual(self.handler.callback.await_count, 3)
