@@ -15,6 +15,9 @@ log_level = "INFO"
 # Log local latency for display updates and radio lookups at INFO level.
 performance_logging = False
 
+# Prepare one Sonos Spotify cover after 15 seconds of playback.
+music_prefetch = True
+
 # Crop song and album names to remove nonsense such as "Remastered" or "live at"
 demaster = True
 

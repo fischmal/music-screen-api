@@ -18,6 +18,7 @@ from PIL import Image
 
 import async_demaster
 from radio_logos import RadioLogos
+from music_covers import MusicCovers, speaker
 from display_controller import DisplayController, SonosDisplaySetupError
 from sonos_user_data import SonosData
 from webhook_handler import SonosWebhook
@@ -112,6 +113,13 @@ async def load_cover(session, display, url, source, station):
 
 async def redraw(session, sonos_data, display):
     """Redraw the screen with current data."""
+    music = getattr(display, "music_covers", None)
+    if music and (sonos_data.status != "PLAYING" or sonos_data.type != "track"
+                  or show_spotify_albumart or show_spotify_code or not speaker(sonos_data.image_uri)):
+        music.reset()
+        music = None
+    if music:
+        music.sync(sonos_data.image_uri, sonos_data.next_image_uri)
     if sonos_data.status == "API error":
         return
 
@@ -147,7 +155,7 @@ async def redraw(session, sonos_data, display):
     # see if something is playing
     if sonos_data.status == "PLAYING":
         new_track_info = sonos_data.is_track_new()
-        force_update = bool(radio and logos.needs_update())
+        force_update = bool((music and music.changed) or (radio and logos.needs_update()))
 
         if not new_track_info:
             # Ensure the album frame is displayed in case the current track was paused, seeked, etc
@@ -240,7 +248,9 @@ async def redraw(session, sonos_data, display):
             else:
                 cover_url = sonos_data.image_uri
 
-            if radio:
+            if music:
+                pil_image = music.current()
+            elif radio:
                 pil_image = logos.current(sonos_data.station, cover_url)
                 perf.field("cover", "radio_ready" if pil_image is not None else "radio_pending")
             else:
@@ -258,7 +268,7 @@ async def redraw(session, sonos_data, display):
                     pil_image = Image.open(sys.path[0] + "/spotify_sonos.png")
                 else:
                     pil_image = Image.open(sys.path[0] + "/sonos.png")
-                if not radio:
+                if not radio and not music:
                     _LOGGER.warning("Image not available, using default")
 
             with perf.stage("display_ms"):
@@ -381,6 +391,9 @@ async def monitor(session, display, sonos_room):
         session,
     )
 
+    display.music_covers = MusicCovers(
+        session, decode_image, getattr(sonos_settings, "music_prefetch", True)
+    )
     display.radio_logos = RadioLogos(
         session, f"http://{sonos_data.api_host}:{sonos_data.api_port}", decode_image
     )
@@ -398,11 +411,16 @@ async def monitor(session, display, sonos_room):
                     with perf.stage("api_ms"):
                         await sonos_data.refresh()
                     await redraw(session, sonos_data, display)
+            elif display.music_covers.changed:
+                with perf.measure("music_update"):
+                    await redraw(session, sonos_data, display)
             elif display.radio_logos.changed:
                 with perf.measure("radio_update"):
                     await redraw(session, sonos_data, display)
+            display.music_covers.tick()
             await asyncio.sleep(1)
     finally:
+        display.music_covers.reset()
         display.radio_logos.reset()
         await webhook.stop()
 

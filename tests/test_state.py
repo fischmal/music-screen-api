@@ -73,3 +73,14 @@ class StateTests(unittest.IsolatedAsyncioTestCase):
             await self.data.refresh()
         self.response.json.assert_not_awaited()
         self.assertEqual(self.data.failures, 1)
+
+    async def test_next_without_type_and_queue_change(self):
+        for suffix in ("one", "two"):
+            uri = "http://192.168.1.2:1400/getaa?u=x-sonos-spotify" + suffix
+            await self.data.refresh({"playbackState": "PLAYING", "currentTrack": {
+                "type": "track", "title": "Flasche Luft", "duration": 209,
+                "albumArtUri": "/getaa?u=x-sonos-spotify-current"},
+                "nextTrack": {"type": None, "absoluteAlbumArtUri": uri}})
+            self.assertEqual(self.data.next_image_uri, uri)
+        await self.data.refresh({"playbackState": "PAUSED_PLAYBACK"})
+        self.assertIsNone(self.data.next_image_uri)

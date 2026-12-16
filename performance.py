@@ -38,9 +38,9 @@ def measure(trigger):
 @contextmanager
 def _measure(trigger):
     parent = _active.get()
-    radio = trigger == "radio_lookup"
+    background = trigger in ("radio_lookup", "music_lookup", "prefetch")
     sample = {"id": next(_ids), "trigger": trigger}
-    if radio and parent:
+    if background and parent:
         sample["parent"] = parent["id"]
     token = _active.set(sample)
     start = time.perf_counter()
@@ -51,7 +51,7 @@ def _measure(trigger):
         raise
     finally:
         _active.reset(token)
-        if radio or "display_ms" in sample or "error" in sample:
+        if background or "display_ms" in sample or "error" in sample:
             sample["total_ms"] = (time.perf_counter() - start) * 1000
             if "display_ms" in sample:
                 sample["ui_ms"] = max(0, sample["display_ms"] - sample.get("resize_ms", 0))
