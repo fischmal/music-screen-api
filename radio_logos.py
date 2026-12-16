@@ -11,10 +11,11 @@ import time
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from aiohttp import ClientError
+from music_covers import MAX_IMAGE, read_limited
 
 LOG = logging.getLogger(__name__)
 DAY = 86400
-MAX_FILE = 2 * 1024 * 1024
+MAX_FILE = MAX_IMAGE
 MAX_CACHE = 50 * 1024 * 1024
 
 
@@ -41,12 +42,7 @@ async def fetch(session, url):
     async with session.get(url, timeout=8, allow_redirects=False) as response:
         if response.status != 200:
             return None
-        data = bytearray()
-        async for chunk in response.content.iter_chunked(65536):
-            data.extend(chunk)
-            if len(data) > MAX_FILE:
-                return None
-        return bytes(data)
+        return await read_limited(response, MAX_FILE)
 
 
 def save(directory, path, data):

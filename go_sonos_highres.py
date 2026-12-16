@@ -18,7 +18,7 @@ from PIL import Image
 
 import async_demaster
 from radio_logos import RadioLogos
-from music_covers import MusicCovers, speaker
+from music_covers import MAX_IMAGE, MusicCovers, read_limited, speaker
 from display_controller import DisplayController, SonosDisplaySetupError
 from sonos_user_data import SonosData
 from webhook_handler import SonosWebhook
@@ -51,7 +51,8 @@ API_STANDBY_FAILURES = 6
 
 # Hold only the last compressed cover. A stable URL can change its contents.
 COVER_TTL = 300
-MAX_CACHED_BYTES = 2 * 1024 * 1024
+MAX_COVER_EDGE = 4096
+DISPLAY_EDGE = 720
 
 
 ###############################################################################
@@ -70,7 +71,7 @@ async def get_image_data(session, url):
                 _LOGGER.warning(
                     "Not a valid image type (%s): %s", content_type, url)
                 return None
-            return await response.read()
+            return await read_limited(response, MAX_IMAGE)
     except asyncio.TimeoutError:
         perf.field("timeout", "yes")
         _LOGGER.warning("Image request timed out")
@@ -83,13 +84,24 @@ async def get_image_data(session, url):
 
 def decode_image(data):
     """Fully decode before handing an image to Tk or caching its bytes."""
-    if not data:
+    if not data or len(data) > MAX_IMAGE:
         return None
+    image = None
     try:
-        image = Image.open(BytesIO(data))
+        # Only use lazy decoders for remote artwork. Check before allocating pixels.
+        image = Image.open(BytesIO(data), formats=("JPEG", "PNG", "GIF", "WEBP", "BMP"))
+        if max(image.size) > MAX_COVER_EDGE:
+            raise ValueError(f"cover dimensions exceed limit: {image.size}")
+        if image.format == "JPEG":
+            image.draft("RGB", (DISPLAY_EDGE, DISPLAY_EDGE))
         image.load()
+        # Bound retained images in the active and prefetched slots.
+        if max(image.size) > 2 * DISPLAY_EDGE:
+            image.thumbnail((2 * DISPLAY_EDGE, 2 * DISPLAY_EDGE))
         return image
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as err:
+        if image is not None:
+            image.close()
         _LOGGER.warning("Invalid image: %s", err)
         return None
 
@@ -107,7 +119,7 @@ async def load_cover(session, display, url, source, station):
         data = await get_image_data(session, url)
     with perf.stage("decode_ms"):
         image = decode_image(data)
-    if image is not None and len(data) <= MAX_CACHED_BYTES:
+    if image is not None and len(data) <= MAX_IMAGE:
         display._last_cover = (key, time.monotonic() + COVER_TTL, data)
     return image
 
@@ -263,7 +275,8 @@ async def redraw(session, sonos_data, display):
                 pil_image = await load_cover(
                     session, display, cover_url, sonos_data.type, sonos_data.station
                 )
-            perf.field("fallback", "yes" if pil_image is None else "no")
+            fallback = pil_image is None
+            perf.field("fallback", "yes" if fallback else "no")
             if pil_image is None and sonos_data.type == "line_in":
                 pil_image = Image.open(sys.path[0] + "/line_in.png")
             elif pil_image is None and sonos_data.type == "TV":
@@ -277,6 +290,9 @@ async def redraw(session, sonos_data, display):
                 if not radio and not music:
                     _LOGGER.warning("Image not available, using default")
 
+            if fallback:
+                # Finish reading the bundled PNG and release its file descriptor.
+                pil_image.load()
             with perf.stage("display_ms"):
                 display.update(code_image, pil_image, sonos_data)
         else:

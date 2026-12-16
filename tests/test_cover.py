@@ -352,3 +352,109 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await radio_logos.fetch(client.session, url), b"12345")
             with patch.object(radio_logos, "MAX_FILE", 4):
                 self.assertIsNone(await radio_logos.fetch(client.session, url))
+
+
+class ImageLimitTests(unittest.IsolatedAsyncioTestCase):
+    @staticmethod
+    def png_header(width, height):
+        # Alter only the header of a tiny file, never allocate the advertised bitmap.
+        import struct
+        import zlib
+        stream = BytesIO()
+        Image.new("RGB", (1, 1)).save(stream, "PNG")
+        raw = stream.getvalue()
+        header = raw[12:16] + struct.pack(">II", width, height) + raw[24:29]
+        return raw[:12] + header + struct.pack(">I", zlib.crc32(header)) + raw[33:]
+
+    def test_large_png_rejected_before_load(self):
+        from PIL import PngImagePlugin
+        with patch.object(PngImagePlugin.PngImageFile, "load") as load:
+            for size in ((9000, 9000), (4097, 1), (1, 4097)):
+                with self.assertLogs(app.__name__, level="WARNING") as logs:
+                    self.assertIsNone(app.decode_image(self.png_header(*size)))
+                self.assertIn("dimensions exceed", logs.output[0])
+            load.assert_not_called()
+
+    def test_jpeg_scaled_by_decoder(self):
+        stream = BytesIO()
+        with Image.new("L", (3000, 3000)) as source:
+            source.save(stream, "JPEG")
+        with app.decode_image(stream.getvalue()) as image:
+            self.assertEqual(image.size, (750, 750))
+
+    def test_png_edge_and_retained_size(self):
+        for size, expected in ((720, 720), (1500, 1440), (4096, 1440)):
+            stream = BytesIO()
+            Image.new("RGB", (size, 10)).save(stream, "PNG")
+            with app.decode_image(stream.getvalue()) as image:
+                self.assertEqual(image.width, expected)
+
+    def test_byte_limit_before_open(self):
+        with patch.object(app.Image, "open") as opened:
+            self.assertIsNone(app.decode_image(bytes(2 * 1024**2 + 1)))
+            opened.assert_not_called()
+
+    async def test_stream_limits_across_sources(self):
+        from aiohttp import web
+        from aiohttp.test_utils import TestClient, TestServer
+
+        async def handler(request):
+            if request.path == "/fixed":
+                return web.Response(body=b"12345", content_type="image/png")
+            response = web.StreamResponse(headers={"Content-Type": "image/png"})
+            await response.prepare(request)
+            await response.write(b"1234")
+            if request.path == "/over":
+                await response.write(b"5")
+            await response.write_eof()
+            return response
+
+        server = web.Application()
+        server.router.add_get("/{path}", handler)
+        async with TestClient(TestServer(server)) as client:
+            for module, name, fetch in ((app, "MAX_IMAGE", app.get_image_data),
+                                        (music_covers, "MAX_IMAGE", music_covers.download),
+                                        (radio_logos, "MAX_FILE", radio_logos.fetch)):
+                with patch.object(module, name, 4):
+                    for path, expected in (("/fixed", None), ("/over", None), ("/exact", b"1234")):
+                        self.assertEqual(await fetch(client.session, str(client.make_url(path))), expected)
+
+    async def test_oversized_cover_not_cached(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        music = music_covers.MusicCovers(None, app.decode_image, directory=folder)
+        url = "http://localhost:1400/getaa?u=x-sonos-spotify%3atrack"
+        with patch.object(music_covers, "download", return_value=self.png_header(9000, 9000)):
+            music.sync(url, None)
+            music.current()
+            await music.task
+        self.assertIsNone(music.image)
+        self.assertFalse(list(folder.iterdir()))
+
+    def test_existing_oversized_cache_entry_removed(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        music = music_covers.MusicCovers(None, app.decode_image, directory=folder)
+        url = "http://localhost:1400/getaa?u=x-sonos-spotify%3atrack"
+        path = music.path(url)
+        path.write_bytes(self.png_header(9000, 9000))
+        with self.assertLogs(app.__name__, level="WARNING"):
+            self.assertIsNone(music.read(url))
+        self.assertFalse(path.exists())
+
+    async def test_fallback_then_valid_replacement(self):
+        display = SimpleNamespace(is_showing=True, update=Mock())
+        track = SimpleNamespace(status="PLAYING", type="track", trackname="Song", artist="Artist",
+                                station="", image_uri="https://example.org/a", is_track_new=lambda: True)
+        valid = BytesIO()
+        Image.new("RGB", (720, 720)).save(valid, "PNG")
+        with patch.object(sys, "path", ["."] + sys.path[1:]), patch.object(
+                app, "get_image_data", side_effect=[self.png_header(9000, 9000), valid.getvalue()]):
+            with self.assertLogs(app.__name__, level="WARNING"):
+                await app.redraw(None, track, display)
+            self.assertTrue(display.update.call_args.args[1].filename.endswith("sonos.png"))
+            self.assertFalse(hasattr(display, "_last_cover"))
+            await app.redraw(None, track, display)
+            self.assertEqual(display.update.call_args.args[1].size, (720, 720))
