@@ -187,4 +187,5 @@ class RadioLogos:
         finally:
             if self.task is asyncio.current_task():
                 self.task = None
-                self.retry_at = time.monotonic() + (300 if self.image is not None else 60)
+                delay = 60 if self.retry_at else 10
+                self.retry_at = time.monotonic() + (300 if self.image is not None else delay)

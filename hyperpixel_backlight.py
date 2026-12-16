@@ -42,10 +42,11 @@ class Backlight:
         self.power = new_state
         _LOGGER.debug("Backlight power: %s", new_state)
 
-    def cleanup(self):
+    def cleanup(self, wake=True):
         """Leave the desktop visible after a service stop."""
         try:
-            self.set_power(True)
+            if wake:
+                self.set_power(True)
         finally:
             if self.gpio is not None:
                 self.gpio.cleanup(BACKLIGHT_PIN)

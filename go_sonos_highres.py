@@ -5,6 +5,7 @@ it integrates with your local Sonos sytem to display what is currently playing
 import asyncio
 from copy import copy
 import logging
+from logging.handlers import RotatingFileHandler
 import performance as perf
 import os
 import re
@@ -94,6 +95,9 @@ def decode_image(data):
         if image.format == "JPEG":
             image.draft("RGB", (DISPLAY_EDGE, DISPLAY_EDGE))
         image.load()
+        if image.mode in ("P", "PA"):
+            alpha = image.mode == "PA" or "transparency" in image.info or image.palette.mode == "RGBA"
+            image = image.convert("RGBA" if alpha else "RGB")
         # Bound retained images in the active and prefetched slots.
         if max(image.size) > 2 * DISPLAY_EDGE:
             image.thumbnail((2 * DISPLAY_EDGE, 2 * DISPLAY_EDGE))
@@ -105,8 +109,15 @@ def decode_image(data):
         return None
 
 
+def retry_due(display):
+    retry = getattr(display, "_cover_retry", None)
+    return retry is not None and time.monotonic() >= retry[1]
+
+
 async def load_cover(session, display, url, source, station, prepare):
     key = (url, source, station if source == "radio" else None)
+    retry = getattr(display, "_cover_retry", None)
+    display._cover_retry = None
     cached = getattr(display, "_last_cover", None)
     if cached and cached[0] == key and time.monotonic() < cached[1]:
         perf.field("cover", "ram")
@@ -120,6 +131,9 @@ async def load_cover(session, display, url, source, station, prepare):
         image = decode_image(data)
     if image is not None and len(data) <= MAX_IMAGE:
         display._last_cover = (key, time.monotonic() + COVER_TTL, data)
+    elif url and image is None:
+        delay = 60 if retry and retry[0] == key else 10
+        display._cover_retry = (key, time.monotonic() + delay)
     return image
 
 
@@ -191,6 +205,8 @@ async def render_frame(session, sonos_data, display, prepare):
 
     radio = (logos is not None and sonos_data.type == "radio"
              and bool((sonos_data.station or "").strip()) and not show_spotify_albumart)
+    if music or radio or sonos_data.status != "PLAYING":
+        display._cover_retry = None
     if logos and not radio:
         logos.reset()
     elif radio and sonos_data.status != "PLAYING":
@@ -220,7 +236,7 @@ async def render_frame(session, sonos_data, display, prepare):
     # see if something is playing
     if sonos_data.status == "PLAYING":
         new_track_info = sonos_data.is_track_new()
-        force_update = bool(display._render_pending or (music and music.changed)
+        force_update = bool(display._render_pending or retry_due(display) or (music and music.changed)
                             or (radio and logos.needs_update()))
         # Cleanup may await network responses. Never write cleaned text back to live state.
         sonos_data = copy(sonos_data)
@@ -389,7 +405,7 @@ def setup_logging():
         not log_path_exists and os.access(log_dir, os.W_OK)
     ):
         _LOGGER.info("Writing to log file: %s", log_path)
-        logfile_handler = logging.FileHandler(log_path, mode="a")
+        logfile_handler = RotatingFileHandler(log_path, maxBytes=1024**2, backupCount=2)
 
         logfile_handler.setLevel(log_level)
         logfile_handler.setFormatter(logging.Formatter(fmt))
@@ -453,7 +469,7 @@ async def main():
         async with ClientSession() as session:
             await monitor(session, display, sonos_room)
     finally:
-        display.cleanup()
+        display.cleanup(wake=sys.exc_info()[0] in (None, asyncio.CancelledError, KeyboardInterrupt))
 
 
 async def monitor(session, display, sonos_room):
@@ -487,7 +503,10 @@ async def monitor(session, display, sonos_room):
             elif display.music_covers.changed:
                 with perf.measure("music_update"):
                     await redraw(session, sonos_data, display)
-            elif display.radio_logos.changed:
+            elif sonos_data.status == "PLAYING" and retry_due(display):
+                with perf.measure("cover_retry"):
+                    await redraw(session, sonos_data, display)
+            elif sonos_data.status == "PLAYING" and display.radio_logos.needs_update():
                 with perf.measure("radio_update"):
                     await redraw(session, sonos_data, display)
             display.music_covers.tick()

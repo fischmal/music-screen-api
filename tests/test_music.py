@@ -25,6 +25,17 @@ class MusicTests(unittest.IsolatedAsyncioTestCase):
         self.music = covers.MusicCovers(None, decode, directory=self.folder)
         self.addCleanup(self.music.reset)
 
+    async def test_timeout_backoff_per_url(self):
+        self.fetch.side_effect = TimeoutError()
+        for url, now, deadline in [(A, 10, 20), (A, 20, 80), (B, 21, 31)]:
+            self.clock.return_value = now
+            self.music.sync(url, None)
+            self.music.current()
+            await self.music.task
+            self.assertEqual(self.music.retry_at, deadline)
+            self.music.current()
+            self.assertIsNone(self.music.task)
+
     async def play(self):
         self.fetch.return_value = b"a"
         self.music.sync(A, B)

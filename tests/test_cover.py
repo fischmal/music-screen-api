@@ -32,6 +32,23 @@ class CoverTests(unittest.IsolatedAsyncioTestCase):
         self.download = AsyncMock(return_value=self.png)
         self.enterContext(patch.object(app, "get_image_data", self.download))
 
+    def test_palette_transparency(self):
+        buf = BytesIO()
+        Image.new("P", (2, 2)).save(buf, "PNG", transparency=0)
+        image = app.decode_image(buf.getvalue())
+        self.assertEqual(image.mode, "RGBA")
+        self.assertEqual(image.getpixel((0, 0))[3], 0)
+
+    async def test_direct_retry_same_title(self):
+        self.enterContext(patch.object(app.sys, "path", ["."] + sys.path[1:]))
+        self.download.side_effect = [None, None, self.png]
+        with patch.object(app, "time", wraps=app.time) as clock:
+            for now, calls in [(0, 1), (9, 1), (10, 2), (69, 2), (70, 3), (140, 3)]:
+                clock.monotonic.return_value = now
+                await self.redraw()
+                self.track.is_track_new.return_value = False
+                self.assertEqual(self.download.await_count, calls)
+
     async def redraw(self):
         await app.redraw(None, self.track, self.display)
 
