@@ -155,3 +155,7 @@ bis zu 15 Mal im Abstand von zwei Sekunden, Tk zu öffnen. Ein erreichbarer
 Desktop startet sofort. Andere Fehler und ein dauerhaft fehlender Desktop
 gehen an systemd. NRestarts zählt automatische Dienstneustarts, keine
 internen Tk-Versuche. Zeitliche Nähe zu Unterspannung beweist keine Ursache.
+
+## Optionaler Energiesparmodus
+
+[CPU-Limit beim Booten, optionale Dienste und Rücknahme](ECO.md)
