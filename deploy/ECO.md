@@ -1,0 +1,85 @@
+# Optionales CPU-Limit für den Pi 3 A+ mit Trixie
+
+Die Anzeige läuft weiterhin eigenständig. Der Installer aktiviert kein Profil.
+Alle Änderungen gelten ab dem nächsten Boot. Die beiden Profile unterscheiden
+sich ausschließlich im CPU-Maximum. eco setzt 1000 MHz, eco-plus 800 MHz.
+Die Untergrenze und der Governor bleiben erhalten. Es gibt keinen dauerhaft
+laufenden Zusatzprozess. Den Verbrauch in Watt separat messen.
+
+## Erstes Vergleichspaar
+
+Bei gleicher Stromquelle, gleichem Kabel und vergleichbarer Wiedergabe zuerst
+den Ausgangszustand dokumentieren. Eine manuelle sysfs-Einstellung seit dem
+letzten Start sagt nichts über das Limit während dieses Starts aus.
+
+```bash
+cd ~/music-screen-api
+bash deploy/diagnose.sh
+python3 deploy/eco.py --plan eco-plus
+```
+
+Die Vorschau benötigt kein sudo. Für die Aktivierung werden eine Unit und
+ein Autostart-Link unter /etc/systemd/system angelegt. Die Unit läuft vor
+dem Displaymanager und der lokalen Sonos-API, sobald systemd die Dienste
+beim Booten gemeinsam startet. Frühe Firmware- und Kernelphasen sind nicht
+abgedeckt. Bei Fehlern darf der Desktop trotzdem starten.
+
+```bash
+cd ~/music-screen-api &&
+sudo /usr/bin/python3 -I deploy/eco.py --apply eco-plus &&
+sudo reboot
+```
+
+Nach dem Neustart erneut per SSH verbinden.
+
+```bash
+cd ~/music-screen-api
+python3 deploy/eco.py
+bash deploy/diagnose.sh
+```
+
+Erwartet werden scaling_max_freq 800000 und Result=success. Die Zeile
+mit 800000 im Bootprotokoll zeigt den überprüften Wert. Zeit und Dauer der
+Spannungswarnungen sowie die Reaktionszeit von Radio und Spotify vergleichen.
+Auch ein fehlerfreier Boot belegt keine dauerhafte Spannungsstabilität.
+
+## Rücknahme oder Profilwechsel
+
+```bash
+cd ~/music-screen-api &&
+sudo /usr/bin/python3 -I deploy/eco.py --restore &&
+sudo reboot
+```
+
+Das entfernt die eigenen Startdateien und stellt eine gegebenenfalls geänderte
+labwc-Datei wieder her. Leere Elternverzeichnisse können bleiben. Ein neuer
+Boot übernimmt wieder das ursprüngliche Systemverhalten. Bei einem Profilwechsel
+nach --restore und vor dem Reboot das neue Profil mit --apply einrichten.
+Die Sicherung liegt lokal unter /var/lib/sonos-display-eco/state.json.
+Bis zur Rücknahme aufbewahren. Sie ist nicht Teil des Anwendungsbackups.
+Bei abweichenden Dateien zuerst die Sicherung mit dem aktuellen Stand
+vergleichen. Keine fremden Änderungen automatisch überschreiben.
+
+## Zusätzliche Optionen für einen dedizierten Pi
+
+```bash
+python3 deploy/eco.py --plan eco-plus --bluetooth-off --lean-desktop
+```
+
+Mit --apply anstelle von --plan werden die angezeigten Änderungen übernommen.
+Beide Optionen sind einzeln wählbar und gelten **systemweit**.
+
+* --bluetooth-off überspringt bluetooth.service per systemd-Bedingung.
+  Das ist keine Garantie für Stromabschaltung des Funkchips. Bei Bluetooth-
+  Tastatur oder -Maus diesen Schalter weglassen.
+* --lean-desktop kommentiert nur erkannte eigenständige Startzeilen von
+  wf-panel-pi, pcmanfm --desktop und squeekboard in /etc/xdg/labwc/autostart
+  aus. Das kann Panel, Desktop-Symbole und Bildschirmtastatur entfernen.
+  Benutzerdateien und andere Startmechanismen bleiben bestehen. Ohne Treffer
+  erfolgt keine Änderung. Vor dem Anwenden die Vorschau und SSH-Zugang prüfen.
+  Bei einer Wiederherstellung aus dem Anwendungsbackup beachten, dass die
+  dort enthaltene labwc-Datei bereits angepasst sein kann.
+
+WLAN, SSH, Audio, RPC, Paketupdates, Grafiktreiber und die Sonos-Dienste
+bleiben unverändert. Bei Unterspannung die Versorgung einschließlich Kabel
+prüfen. Ein Taktlimit ersetzt keine geeignete Stromversorgung.
