@@ -54,7 +54,7 @@ Enabling webhook support in the `node-sonos-http-api` configuration is **strongl
 Webhook support for `node-sonos-http-api` can be enabled by updating/creating the `settings.json` configuration file located in the base of the `node-sonos-http-api/` directory:
 ```
 {
-  "webhook": "http://localhost:8080/"
+  "webhook": "http://127.0.0.1:8080/"
 }
 ```
 _Note_: This file does not exist by default and you may need to create it. Also note that the `settings.js` file is part of the `node-sonos-http-api` code and should **not** be modified.
@@ -168,23 +168,23 @@ The latest version should hide the cursor on loading with out the need for unclu
 
 # REST API
 
-The script exposes some REST API endpoints to allow remote control and integration options.
+The HyperPixel control API listens only on 127.0.0.1:8080. Run the examples on the Pi (for example via SSH). Direct LAN requests and webhooks from other hosts no longer work. Local clients are trusted and do not need credentials. If the Sonos API runs elsewhere, use polling. Existing local webhook configurations should use the IPv4 address above.
 
 | Method | Endpoint       | Payload | Notes |
 | :----: | :------------: | ------- | ----- |
-| `GET`  | `/state`       | None    | Provides current playing state in JSON format. |
+| `GET`  | `/status`      | None    | Provides current playing state in JSON format. |
 | `POST` | `/set-room`    | `room`: name of room (`str`) | Change actively monitored speaker/room. |
 | `POST` | `/show-detail` | `detail`: 0/1, true/false (`bool`, required)<br/><br/>`timeout`: seconds (`int`, optional)| Show/hide the detail view. Use `timeout` to revert to the full album view after a delay. Has no effect if paused/stopped. |
 
 Examples:
 ```
-curl http://<IP_OF_HOST>:8080/status
+curl http://127.0.0.1:8080/status
  -> {"room": "Bedroom", "status": "PLAYING", "trackname": "Living For The City", "artist": "Stevie Wonder", "album": "Innervisions", "duration": 442, "webhook_active": true}
 
-curl --data "room=Kitchen" http://<IP_OF_HOST>:8080/set-room
+curl --data "room=Kitchen" http://127.0.0.1:8080/set-room
  -> OK
  
-curl --data "detail=true" --data "timeout=5" http://<IP_OF_HOST>:8080/show-detail
+curl --data "detail=true" --data "timeout=5" http://127.0.0.1:8080/show-detail
  -> OK
 ```
 

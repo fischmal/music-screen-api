@@ -46,7 +46,7 @@ class SonosWebhook:
         )
         self.runner = web.AppRunner(app)
         await self.runner.setup()
-        site = web.TCPSite(self.runner, "0.0.0.0", 8080)
+        site = web.TCPSite(self.runner, "127.0.0.1", 8080)
         await site.start()
 
     @brief_error_log
@@ -60,8 +60,11 @@ class SonosWebhook:
     async def set_room(self, request):
         """Set the monitored room."""
         payload = await request.post()
-        room = payload.get("room")
-        self.sonos_data.set_room(room)
+        try:
+            room, = payload.getall("room", [])
+            self.sonos_data.set_room(room)
+        except ValueError:
+            return web.Response(status=400, text="Provide one valid room name")
         return web.Response(text="OK")
 
     @brief_error_log
