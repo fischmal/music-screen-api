@@ -41,3 +41,16 @@ class ConfigTests(unittest.TestCase):
         for path in (link, self.path):
             with self.assertRaises(ValueError):
                 webhook.configure(path, "apply")
+
+    def test_preview_distinguishes_planned_and_configured(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        for enabled, label in ((False, "Vorgesehenes Ziel"), (True, "Konfiguriertes Ziel")):
+            if enabled:
+                webhook.configure(self.path, "apply")
+            with redirect_stdout(StringIO()) as output:
+                webhook.configure(self.path, "plan")
+            lines = output.getvalue().splitlines()
+            self.assertEqual(len(lines), 2)
+            self.assertTrue(lines[1].startswith(label))
+            self.assertNotIn(str(enabled), lines[0])

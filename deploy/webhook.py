@@ -29,7 +29,12 @@ def configure(path, mode):
         raise ValueError("Abweichender Webhook bleibt unverändert")
     enabled = "webhook" in settings
     if mode == "plan":
-        print("Lokaler Webhook konfiguriert:", enabled, "Ziel:", URL)
+        if enabled:
+            print("Lokaler Webhook ist eingerichtet.")
+            print("Konfiguriertes Ziel:", URL)
+        else:
+            print("Lokaler Webhook ist noch nicht eingerichtet.")
+            print("Vorgesehenes Ziel bei Aktivierung:", URL)
         return
     if mode == "apply":
         if (settings.get("webhookType", "type") != "type"

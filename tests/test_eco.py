@@ -85,3 +85,42 @@ class EcoTests(unittest.TestCase):
         script = "if true; then wf-panel-pi & fi\nssh host &\n  squeekboard &\n"
         self.assertEqual(eco.lean(script), script)
         self.assertTrue(eco.lean("squeekboard &").startswith("# sonos-eco"))
+
+    def test_led_roundtrip_preserves_profile(self):
+        led = eco.POLICY / "brightness"
+        led.write_text("255\n")
+        with patch.object(eco, "PWR", led):
+            eco.apply(eco.plan("eco-plus", True, False))
+            original = eco.UNIT.read_bytes()
+            state = eco.STATE.read_bytes()
+            eco.power_led("off")
+            eco.power_led("off")
+            self.assertEqual(led.read_text(), "0\n")
+            self.assertEqual(eco.UNIT.read_text().count(eco.LED_COMMAND), 1)
+            self.assertIn("echo 800000", eco.UNIT.read_text())
+            self.assertTrue(eco.BT.exists())
+            eco.power_led("default")
+            self.assertEqual(eco.UNIT.read_bytes(), original)
+            self.assertEqual(eco.STATE.read_bytes(), state)
+            eco.power_led("off")
+            eco.restore()
+            self.assertFalse(eco.UNIT.exists())
+
+    def test_led_rejects_missing_device_and_foreign_change(self):
+        eco.apply(eco.plan("eco", False, False))
+        with patch.object(eco, "PWR", eco.POLICY / "missing"):
+            with self.assertRaises(ValueError):
+                eco.power_led("off")
+        eco.UNIT.write_text("custom")
+        with self.assertRaises(ValueError):
+            eco.power_led("default")
+        self.assertEqual(eco.UNIT.read_text(), "custom")
+
+    def test_led_verification_rollback(self):
+        eco.apply(eco.plan("eco", False, False))
+        with patch.object(eco, "PWR", eco.POLICY / "scaling_min_freq"):
+            self.run.side_effect = [OSError("verification failed"), None, None]
+            with self.assertRaises(OSError):
+                eco.power_led("off")
+        self.assertEqual(eco.UNIT.read_text(), eco.unit(1000000))
+        eco.restore()

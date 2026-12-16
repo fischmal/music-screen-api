@@ -135,7 +135,7 @@ class BackupTests(unittest.TestCase):
     def profiles(self):
         from deploy import audio, eco, kiosk
 
-        managed = {app.CPU: eco.unit(800000), app.BT: "[Unit]\nConditionPathExists=!/test",
+        managed = {app.CPU: eco.unit(800000, led_off=True), app.BT: "[Unit]\nConditionPathExists=!/test",
                    app.DESKTOP: eco.lean("/usr/bin/lwrespawn /usr/bin/pcmanfm-pi &\n")}
         self.payload[app.ECO] = json.dumps({"version": 1, "files": {
             "/" + name: dict(before="original" if name == app.DESKTOP else None,
