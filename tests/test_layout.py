@@ -104,6 +104,8 @@ class TkLayoutTests(unittest.TestCase):
                 display.root.update()
                 track, detail = display.label_track, display.label_detail
                 self.assertEqual(display.root.winfo_width(), 720)
+                self.assertEqual(display.root.title(), "Sonos Music Screen")
+                self.assertEqual(str(display.root.cget("cursor")), "none")
                 self.assertEqual(bool(detail.winfo_ismapped()), title != "egoFM")
                 lowest = detail if detail.winfo_ismapped() else track
                 self.assertEqual(lowest.winfo_y() + lowest.winfo_height(), 710)

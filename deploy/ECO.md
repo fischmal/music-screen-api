@@ -83,3 +83,27 @@ Beide Optionen sind einzeln wählbar und gelten **systemweit**.
 WLAN, SSH, Audio, RPC, Paketupdates, Grafiktreiber und die Sonos-Dienste
 bleiben unverändert. Bei Unterspannung die Versorgung einschließlich Kabel
 prüfen. Ein Taktlimit ersetzt keine geeignete Stromversorgung.
+
+## Mauszeiger und Bildschirmtastatur
+
+Als Desktop-Benutzer ohne sudo ausführen. Die erste Zeile zeigt die Vorschau.
+Für die Bildschirmtastatur optional jeweils --no-keyboard ergänzen.
+
+```bash
+python3 deploy/kiosk.py
+python3 deploy/kiosk.py --apply
+```
+
+Beim nächsten Desktop-Login soll labwc mit HideCursor den Zeiger beim
+Öffnen von „Sonos Music Screen“ ausblenden. Vorher und bei Mausbewegungen
+kann er sichtbar sein. Die Regel benötigt eine labwc-Version mit HideCursor.
+Ohne zusammengeführte Konfiguration übernimmt eine neue Benutzerdatei
+die aktuelle Systemvorlage. Spätere Änderungen der Vorlage ggf. nachziehen.
+Das optionale Hidden=true gilt nur für den Benutzer. Zum Zurücksetzen
+vor dem nächsten Neustart `python3 deploy/kiosk.py --restore` aufrufen.
+Die Sicherung liegt unter $XDG_CONFIG_HOME/sonos-display/kiosk.json
+(standardmäßig ~/.config/sonos-display/kiosk.json).
+
+Das separate systemweite --lean-desktop erkennt auch pcmanfm-pi.
+Bei aktivem Eco-Profil zuerst mit deploy/eco.py --restore zurücksetzen
+und danach das gewünschte Profil erneut anwenden. Ein Neustart am Ende genügt.

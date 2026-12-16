@@ -67,6 +67,7 @@ class DisplayController:  # pylint: disable=too-many-instance-attributes
             except tk.TclError as error:
                 raise SonosDisplaySetupError(str(error)) from error
 
+        self.root.title("Sonos Music Screen")
         self.root.geometry(f"{self.SCREEN_W}x{self.SCREEN_H}")
         # Hide the mouse cursor
         self.root.config(cursor="none")

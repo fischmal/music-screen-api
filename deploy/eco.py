@@ -22,7 +22,7 @@ PROFILES = {"eco": 1000000, "eco-plus": 800000}
 # Only independent background commands. Leave compound shell expressions alone.
 OPTIONAL = re.compile(
     r"^(?:/usr/bin/)?(?:lwrespawn\s+)?(?:/usr/bin/)?"
-    r"(?:wf-panel-pi|squeekboard|pcmanfm\s+--desktop(?:\s+--profile\s+\w+)?)\s*&\s*$"
+    r"(?:wf-panel-pi|squeekboard|pcmanfm-pi|pcmanfm\s+--desktop(?:\s+--profile\s+\w+)?)\s*&\s*$"
 )
 
 
