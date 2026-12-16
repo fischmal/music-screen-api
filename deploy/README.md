@@ -159,3 +159,17 @@ internen Tk-Versuche. Zeitliche Nähe zu Unterspannung beweist keine Ursache.
 ## Optionaler Energiesparmodus
 
 [CPU-Limit beim Booten, optionale Dienste und Rücknahme](ECO.md)
+
+## Standby bei Ausfall der Sonos-API
+
+Bei bis zu fünf aufeinanderfolgenden fehlgeschlagenen Statusabfragen
+bleibt das letzte Bild sichtbar. Beim sechsten Fehler schaltet die Anzeige
+die Hintergrundbeleuchtung ab. Die Wartezeiten von 1, 2, 4, 8 und 8 Sekunden
+ergeben mindestens 23 Sekunden ab dem ersten Fehler. Zeit für Anfragen und
+die Abfrageschleife kommt hinzu. Das ist kein fester Timer.
+
+Die Anwendung fragt weiter ab. Ein gültiger Status setzt den Zähler zurück.
+Bei PLAYING erscheint auch derselbe Titel wieder, bei Pause oder Stopp
+bleibt die Anzeige dunkel. Im Protokoll steht beim Abschalten einmal
+„Display standby after 6 failed Sonos polls“. Die Wiedergabe am Lautsprecher
+wird dabei nicht gesteuert.

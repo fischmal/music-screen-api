@@ -35,6 +35,51 @@ class CoverTests(unittest.IsolatedAsyncioTestCase):
     async def redraw(self):
         await app.redraw(None, self.track, self.display)
 
+    async def test_outage_and_same_track_recovery(self):
+        await self.redraw()
+        self.display.update.reset_mock()
+        self.display.hide_album.side_effect = lambda: setattr(self.display, "is_showing", False)
+        self.track.status = "API error"
+        for self.track.failures in range(1, 6):
+            await self.redraw()
+        self.display.hide_album.assert_not_called()
+        with self.assertLogs(app.__name__, level="WARNING") as logs:
+            for self.track.failures in range(6, 101):
+                await self.redraw()
+                self.display.hide_album.assert_called_once_with()
+        self.assertEqual(len(logs.records), 1)
+        self.display.update.assert_not_called()
+        self.track.status = "PLAYING"
+        self.track.failures = 0
+        self.track.is_track_new.return_value = False
+        await self.redraw()
+        self.display.show_album.assert_called_once_with()
+        self.display.update.assert_called_once()
+        self.download.assert_awaited_once()
+
+    async def test_outage_while_already_dark(self):
+        self.display.is_showing = False
+        self.track.status = "API error"
+        self.track.failures = 10
+        await self.redraw()
+        self.display.hide_album.assert_not_called()
+        self.display.show_album.assert_not_called()
+        self.display.update.assert_not_called()
+
+    async def test_outage_pauses_radio_without_waking_on_stop(self):
+        self.display.radio_logos = Mock()
+        self.track.status = "API error"
+        self.track.failures = 6
+        with self.assertLogs(app.__name__, level="WARNING"):
+            await self.redraw()
+        self.display.radio_logos.pause.assert_called_once_with()
+        self.display.hide_album.assert_called_once_with()
+        self.display.is_showing = False
+        self.track.status = "STOPPED"
+        await self.redraw()
+        self.display.show_album.assert_not_called()
+        self.display.update.assert_not_called()
+
     async def test_radio_updates_text_without_reloading(self):
         await self.redraw()
         self.track.trackname = "News"
