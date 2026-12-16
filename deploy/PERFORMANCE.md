@@ -68,3 +68,19 @@ fertig gewordenen Vorabrufs. cover=disk und cover=ram sind lokale Treffer.
 cover=music_pending bezeichnet das vorläufige Bild. Dessen total_ms misst
 nur die erste Anzeige. Für den Vergleich zum früheren synchronen Abruf
 auch den Zeitstempel des abschließenden Updates mit fallback=no beachten.
+
+## Speichergrenzen für externe Cover
+
+Für Musik, Radio und Spotify-Codes gelten maximal 2 MiB pro Bild und
+4096 Pixel je Seite. Die Anwendung prüft beim Einlesen auch Antworten
+ohne Content-Length. Aus dem Cache gelesene Bilddaten durchlaufen
+dieselbe Größenprüfung vor dem Dekodieren. Unterstützt sind JPEG, PNG,
+GIF, WebP und BMP, sofern die Pillow-Installation das Format unterstützt.
+
+Die Anzeige fordert bei JPEG vor dem Dekodieren eine reduzierte Auflösung
+für 720 × 720 an. Nach dem Laden bleiben maximal 1440 Pixel je Seite im
+Bildobjekt. Der Dateicache enthält die validierten Originaldaten. Ein
+4096 × 4096 großes RGBA-Bild kann beim Laden vorübergehend 64 MiB allein
+für die Pixel benötigen. Die Grenzwerte sind kein Gesamtlimit für den
+Speicher des Prozesses. Abgelehnte Bilder nutzen den vorhandenen
+Ersatzbild- oder Senderlogo-Pfad. Caches müssen nicht geleert werden.

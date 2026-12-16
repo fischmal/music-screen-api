@@ -28,15 +28,22 @@ def speaker(url):
     return None
 
 
+async def read_limited(response, limit):
+    """Bound streamed data even for chunked or compressed responses."""
+    if response.content_length is not None and response.content_length > limit:
+        return None
+    data = bytearray()
+    async for part in response.content.iter_chunked(65536):
+        if len(part) > limit - len(data):
+            return None
+        data.extend(part)
+    return bytes(data)
+
+
 async def download(session, url):
     async with session.get(url, timeout=10, allow_redirects=False) as response:
         response.raise_for_status()
-        data = bytearray()
-        async for part in response.content.iter_chunked(65536):
-            data.extend(part)
-            if len(data) > MAX_IMAGE:
-                return None
-        return bytes(data)
+        return await read_limited(response, MAX_IMAGE)
 
 
 def prune(directory):
