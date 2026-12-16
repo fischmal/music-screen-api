@@ -31,8 +31,13 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def unit(limit):
+PWR = Path("/sys/class/leds/PWR/brightness")
+LED_COMMAND = f"ExecStart=-/bin/sh -ec 'echo 0 > {PWR}'"
+
+
+def unit(limit, led_off=False):
     require(limit in PROFILES.values(), "Unbekanntes Taktlimit")
+    led_step = LED_COMMAND + "\n" if led_off else ""
     return f"""[Unit]
 Description=Sonos CPU limit {limit // 1000} MHz
 Before=display-manager.service sonos-http-api.service
@@ -41,7 +46,7 @@ Before=display-manager.service sonos-http-api.service
 Type=oneshot
 ExecStart=/bin/sh -ec 'echo {limit} > {POLICY}/scaling_max_freq'
 ExecStart=/usr/bin/grep -x {limit} {POLICY}/scaling_max_freq
-RemainAfterExit=yes
+{led_step}RemainAfterExit=yes
 NoNewPrivileges=yes
 TimeoutStartSec=5
 
@@ -154,16 +159,49 @@ def apply(changes):
         raise
 
 
+def power_led(mode):
+    """Update only a known Eco unit, keeping original rollback data intact."""
+    saved = json.loads(read(STATE) or "{}")
+    require(saved.get("version") == 1, "Zuerst ein Eco-Profil einrichten")
+    entry = saved["files"][str(UNIT)]
+    original = read(UNIT)
+    check_link(False)
+    require(original == entry["after"], "Eco-Dienst wurde extern geändert")
+    limit = next((hz for hz in PROFILES.values()
+                  if original in (unit(hz), unit(hz, True))), None)
+    require(limit is not None, "Unbekannte Eco-Dienstversion")
+    off = mode == "off"
+    require(not off or PWR.is_file(), "PWR-LED nicht gefunden")
+    updated = unit(limit, off)
+    if updated != original:
+        try:
+            replace(UNIT, updated)
+            subprocess.run(["systemd-analyze", "verify", str(UNIT)], check=True)
+            reload_units()
+            entry["after"] = updated
+            replace(STATE, json.dumps(saved), 0o600)
+        except BaseException:
+            replace(UNIT, original)
+            reload_units()
+            raise
+    if off:
+        PWR.write_text("0\n")
+        print("PWR-LED ausgeschaltet und für den nächsten Start eingerichtet.")
+    else:
+        print("LED-Regel entfernt. Nach Neustart gilt wieder die Systemvorgabe.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--apply", choices=PROFILES)
     action.add_argument("--plan", choices=PROFILES)
     action.add_argument("--restore", action="store_true")
+    action.add_argument("--power-led", choices=("off", "default"))
     parser.add_argument("--bluetooth-off", action="store_true")
     parser.add_argument("--lean-desktop", action="store_true")
     args = parser.parse_args()
-    if args.apply or args.restore:
+    if args.apply or args.restore or args.power_led:
         require(os.geteuid() == 0, "Mit sudo /usr/bin/python3 -I starten")
         lock = os.open("/run/sonos-eco.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -176,6 +214,12 @@ def main():
             platform.freedesktop_os_release().get("VERSION_CODENAME") == "trixie",
             "Für Pi 3 A+ mit Trixie vorgesehen")
     print(model)
+    if args.power_led:
+        power_led(args.power_led)
+        return
+    print("PWR-LED beim Start:", "ausschalten" if LED_COMMAND in (read(UNIT) or "") else "Systemvorgabe")
+    if PWR.is_file():
+        print("PWR-Helligkeitswert:", PWR.read_text().strip())
     for item in ("scaling_governor", "scaling_min_freq", "scaling_max_freq", "cpuinfo_max_freq"):
         print(item, (POLICY / item).read_text().strip())
     print("Eco-Sicherung vorhanden:", STATE.exists())

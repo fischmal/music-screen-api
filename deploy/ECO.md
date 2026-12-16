@@ -142,3 +142,35 @@ Die Rücknahme entfernt nur unveränderte eigene Regeln. Der Neustart
 stellt den normalen Autostart wieder her. CPU-Profil, Bluetooth, Kiosk,
 Kernel-Audio und die Sonos-Dienste bleiben unverändert. Weniger Prozesse
 allein belegen keine Stromersparnis.
+
+## Rote PWR-LED separat schalten
+
+Für ein bereits eingerichtetes Eco-Profil auf dem Pi 3 A+ mit Trixie.
+Zuerst den Status lesen, anschließend optional die LED ausschalten.
+
+```bash
+cd ~/music-screen-api
+python3 deploy/eco.py
+sudo /usr/bin/python3 -I deploy/eco.py --power-led off
+python3 deploy/eco.py
+```
+
+Der Befehl setzt die Helligkeit sofort auf 0 und ergänzt den vorhandenen
+CPU-Dienst um einen optionalen Schritt. Bis zum Start des Dienstes kann
+die LED beim Booten leuchten. Bei fehlender LED bleibt das CPU-Limit
+wirksam. Die ACT-LED, das Backlight und Kernelmeldungen bleiben unverändert.
+Die rote LED entfällt als sichtbare Betriebsanzeige. Die Stromversorgung
+weiter mit deploy/diagnose.sh kontrollieren.
+
+Nur die LED-Regel entfernen und nach dem Neustart die Systemvorgabe nutzen:
+
+```bash
+cd ~/music-screen-api &&
+sudo /usr/bin/python3 -I deploy/eco.py --power-led default &&
+sudo reboot
+```
+
+Kein --restore für diese Einzeländerung erforderlich. Die Sicherung ab
+Format 2 erfasst die LED-Zeile in sonos-cpu-limit.service und im zugehörigen
+Eco-Zustand. Bei Neueinrichtung nach dem Eco-Profil erneut --power-led off
+ausführen, falls die gesicherte Unit /sys/class/leds/PWR/brightness enthält.
