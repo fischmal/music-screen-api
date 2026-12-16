@@ -8,17 +8,44 @@ import subprocess
 WINDOW = 180
 
 
+class MissingStart(ValueError):
+    pass
+
+
+def read_boot(uptime):
+    if uptime < WINDOW:
+        raise ValueError("Bitte mindestens 180 Sekunden nach Systemstart warten")
+    errors = []
+    for source, command in (
+        ("journal", ["journalctl", "-k", "-b", "-o", "short-monotonic", "--no-pager"]),
+        ("dmesg", ["dmesg", "--color=never", "--time-format=raw"]),
+    ):
+        try:
+            log = subprocess.check_output(["sudo", *command], text=True, errors="replace")
+            data = measure(log, uptime)
+        except (MissingStart, subprocess.CalledProcessError, OSError) as exc:
+            errors.append(f"{source} – {exc}")
+            print(errors[-1])
+            continue
+        return dict(data, source=source)
+    raise ValueError("Start nicht belegbar. Keine Messung gespeichert. "
+                     "Mit demselben Kabel neu starten und nach 3 Minuten erneut messen.")
+
+
 def measure(log, uptime):
-    stamps = re.findall(r"^\[\s*(\d+\.\d+)\]", log, re.M)
-    if not stamps or float(stamps[0]) > 5:
-        raise ValueError("Kerneljournal ab Start fehlt")
+    log = re.sub(r"^[ \t]*\[[ \t]*(\d+),(\d+)\]", r"[\1.\2]", log, flags=re.M)
+    stamps = re.findall(r"^[ \t]*\[[ \t]*(\d+\.\d+)\]", log, re.M)
+    if not stamps:
+        raise MissingStart("Keine lesbaren Kernelzeitstempel")
+    if float(stamps[0]) > 5:
+        raise MissingStart(f"Erster Eintrag erst bei {stamps[0]} s")
     if uptime < WINDOW:
         raise ValueError("Bitte mindestens 180 Sekunden nach Systemstart warten")
     start = None
     count = later = 0
     seconds = 0.0
     for stamp, event in re.findall(
-            r"^\[\s*(\d+\.\d+)\].*?(Undervoltage detected|Voltage normalised)", log, re.M):
+            r"^[ \t]*\[[ \t]*(\d+\.\d+)\].*?(Undervoltage detected|Voltage normalised)", log, re.M):
         t = float(stamp)
         if event.startswith("Under"):
             if start is None:
@@ -53,9 +80,7 @@ def main():
     folder = Path.home() / ".local/state/music-screen-api"
     folder.mkdir(parents=True, exist_ok=True)
     uptime = float(Path("/proc/uptime").read_text().split()[0])
-    log = subprocess.check_output(
-        ["sudo", "journalctl", "-k", "-b", "-o", "short-monotonic", "--no-pager"], text=True)
-    data = measure(log, uptime)
+    data = read_boot(uptime)
     data.update(boot=Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
                 limit=int(Path("/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq").read_text()),
                 uptime_s=int(uptime),
