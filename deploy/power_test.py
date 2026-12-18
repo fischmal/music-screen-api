@@ -55,7 +55,7 @@ def measure(log, uptime):
                 else:
                     later += 1
         elif start is None:
-            raise ValueError("Unvollständiges Ereignis im Kerneljournal")
+            raise MissingStart("Spannungsnormalisierung ohne Beginn")
         else:
             seconds += max(0, min(t, WINDOW) - start)
             start = None
