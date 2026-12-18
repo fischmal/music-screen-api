@@ -193,7 +193,20 @@ def check_profiles(info, files):
                         "Kiosk-Rücknahme prüfen: " + name)
 
 
-def inspect(folder, destination=None, require_full=False):
+def check_release(settings, profiles):
+    require(isinstance(settings, dict) and settings.get("ip") == "127.0.0.1"
+            and str(settings.get("port", 5005)) == "5005" and not settings.get("https")
+            and settings.get("webhook") == "http://127.0.0.1:8080/"
+            and settings.get("webhookType", "type") == "type"
+            and settings.get("webhookData", "data") == "data"
+            and not settings.get("webhookHeaderName") and not settings.get("webhookHeaderContents"),
+            "Lokale API oder Webhook weicht ab")
+    require(b"echo 800000 " in profiles[CPU], "800 MHz erwartet")
+    led = b"ExecStart=-/bin/sh -ec 'echo 0 > /sys/class/leds/PWR/brightness'"
+    require(led in profiles[CPU].splitlines(), "PWR-LED-Regel fehlt")
+
+
+def inspect(folder, destination=None, require_full=False, require_release=False):
     path = folder / ARCHIVE
     expected = (folder / "SHA256SUMS").read_text().strip()
     require(expected == digest(path) + "  " + ARCHIVE, "SHA256 stimmt nicht")
@@ -211,6 +224,8 @@ def inspect(folder, destination=None, require_full=False):
         required = set(REQUIRED)
         if version == 2:
             required.update(V2)
+        if require_release:
+            required.add(APP + "deploy/webhook.py")
         for member in members:
             if version == 2 and member.name == LINK:
                 require(member.issym() and member.linkname == "/" + CPU and LINK not in profiles,
@@ -255,17 +270,22 @@ def inspect(folder, destination=None, require_full=False):
             print("Profilprüfung OK:", {k: v for k, v in info["profiles"].items() if k != "files"})
         else:
             print("Format 1: Altbestand ohne Profilprüfung")
-        if require_full:
+        if require_full or require_release:
             require(set(profiles) == set(PROFILES) and info["profiles"]["lean_desktop"]
                     and info["profiles"]["keyboard_off"] and "keyboard" in json.loads(profiles[KIOSK]),
                     "Vollständiges Eco-, Kiosk- und Audioprofil erwartet")
+        if require_release:
+            check_release(json.loads((Path(work) / NODE / "settings.json").read_bytes()), profiles)
+            print("Release-Profil OK – lokaler Webhook, LED-Regel und CPU-Limit 800 MHz")
+            for repo in (APP, NODE):
+                print(repo.rstrip("/").split("/")[-1], info[repo.rstrip("/")]["commit"])
         if destination:
             with destination.open("xb") as out:
                 out.write((Path(work) / SETTINGS).read_bytes())
     print("SHA256, gzip und Wiederherstellung von", len(found), "Pflichtdateien OK")
 
 
-def backup(host, alias, ask_sudo=False, require_full=False):
+def backup(host, alias, ask_sudo=False, require_full=False, require_release=False):
     require(os.path.ismount(POOL), "MergerFS-Pool ist nicht eingehängt")
     require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]*", host), "Ungültiger Host")
     ssh = ["ssh", "-T", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
@@ -290,7 +310,7 @@ def backup(host, alias, ask_sudo=False, require_full=False):
                 command += "-"
             subprocess.run(ssh + ["admin@" + host, command], input=data, stdout=out, check=True)
         (work / "SHA256SUMS").write_text(digest(work / ARCHIVE) + "  " + ARCHIVE + "\n")
-        inspect(work, require_full=require_full)
+        inspect(work, require_full=require_full, require_release=require_release)
         final = base / ("trixie-" + work.name[len(".partial-"):])
         require(not final.exists(), "Ziel existiert bereits")
         work.rename(final)
@@ -306,16 +326,18 @@ def main():
     action.add_argument("--backup", metavar="HOST")
     action.add_argument("--verify", type=Path, metavar="ORDNER")
     parser.add_argument("--require-full-profile", action="store_true", help="Alle Profile voraussetzen")
+    parser.add_argument("--require-release-profile", action="store_true",
+                        help="Volles Profil mit 800 MHz, PWR-LED aus und lokalem Webhook prüfen")
     parser.add_argument("--ask-sudo", action="store_true", help="Pi-Passwort für Eco-Datei")
     parser.add_argument("--host-key-alias")
     parser.add_argument("--export-settings", type=Path, metavar="NEUE_DATEI")
     args = parser.parse_args()
     os.umask(0o077)
     if args.verify:
-        inspect(args.verify, args.export_settings, args.require_full_profile)
+        inspect(args.verify, args.export_settings, args.require_full_profile, args.require_release_profile)
     else:
         require(not args.export_settings, "Export nur mit --verify")
-        backup(args.backup, args.host_key_alias, args.ask_sudo, args.require_full_profile)
+        backup(args.backup, args.host_key_alias, args.ask_sudo, args.require_full_profile, args.require_release_profile)
 
 
 if __name__ == "__main__":

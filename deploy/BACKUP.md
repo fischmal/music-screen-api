@@ -112,3 +112,30 @@ sudo reboot
 Bei anderen Profilen die Optionen anhand von [ECO.md](ECO.md) anpassen.
 Nach Neustart mit deploy/diagnose.sh sowie den Vorschauen von audio.py und
 eco.py prüfen. Cover, Standby und Aufwachen am Gerät testen.
+
+### Referenzinstallation vor v1.0.0 prüfen
+
+Auf dem Sicherungshost die aktuelle Version von deploy/backup.py verwenden.
+HOST durch den bekannten SSH-Namen des Pi ersetzen. Bei Bedarf den bereits
+geprüften Hostschlüssel mit `--host-key-alias ALIAS` auswählen. Für die
+zweite Zeile den ausgegebenen Sicherungsordner einsetzen.
+
+```bash
+python3 backup.py --backup HOST --ask-sudo --require-release-profile
+python3 backup.py --verify ORDNER --require-release-profile
+```
+
+Der Schalter umfasst die vollständige Profilprüfung. Zusätzlich prüft er
+800 MHz, den LED-Befehl in der CPU-Unit, deploy/webhook.py und die lokale
+HTTP-API mit Standard-Webhook in settings.json. Beide Git-Commits aus dem
+Inventar mit den erwarteten Ständen vergleichen. Lokale Änderungen im
+Inventar separat prüfen. Die Prüfung belegt weder einen unveränderten
+Arbeitsbaum noch eine erfolgreiche Neuinstallation. Ältere Archive können
+weiterhin mit den bisherigen Optionen geprüft werden.
+
+Bei der Wiederherstellung nach Einrichtung des Eco-Profils und vor dem
+Neustart die [LED-Regel](ECO.md) mit
+`sudo /usr/bin/python3 -I deploy/eco.py --power-led off` ergänzen.
+Den [lokalen Webhook](README.md) nach Einrichtung beider Dienste als
+Desktop-Benutzer prüfen und bei Bedarf aktivieren. Nach dem Neustart
+Wiedergabe ändern und den Webhook-Zähler kontrollieren.

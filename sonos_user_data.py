@@ -14,6 +14,9 @@ from aiohttp import ClientError, ClientTimeout
 
 _LOGGER = logging.getLogger(__name__)
 
+# Only standalone radio status tokens. Leave song titles and raw event identity intact.
+_RADIO_STATUS = re.compile(r"(?:ZPSTREAM|ZPSTR(?:EAM)?_[A-Z0-9_]+)", re.I)
+
 PLAYING_CHECK_SECONDS = 10
 IDLE_CHECK_SECONDS = 30
 
@@ -113,6 +116,14 @@ class SonosData():
         self.album = payload['currentTrack'].get('album', "")
         self.station = payload['currentTrack'].get('stationName', "")
         self.uri = payload['currentTrack'].get('uri', "")
+
+        if self.type == "radio" and self.station.strip():
+            if _RADIO_STATUS.fullmatch(self.raw_trackname.strip()):
+                self.raw_trackname = ""
+            if _RADIO_STATUS.fullmatch(self.artist.strip()):
+                self.artist = ""
+            if _RADIO_STATUS.fullmatch(self.album.strip()):
+                self.album = ""
 
         self.volume = payload.get('volume', "")
         self.repeat = payload['playMode'].get('repeat', "")
