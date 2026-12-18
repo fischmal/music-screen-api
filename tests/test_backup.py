@@ -151,6 +151,28 @@ class BackupTests(unittest.TestCase):
         self.payload[app.KEYBOARD] = kiosk.HIDDEN.encode()
         self.payload.update(dict.fromkeys(app.AUDIO, audio.RULE.encode()))
 
+    def test_release_archive(self):
+        from deploy import webhook
+        self.profiles()
+        self.payload[app.APP + "deploy/webhook.py"] = b"# module"
+        self.payload[app.NODE + "settings.json"] = json.dumps(
+            dict(ip="127.0.0.1", webhook=webhook.URL)).encode()
+        self.send()
+        app.inspect(self.base, require_release=True)
+
+    def test_release_mismatch(self):
+        from deploy import eco, webhook
+        settings = dict(ip="127.0.0.1", webhook=webhook.URL)
+        cpu = {app.CPU: eco.unit(800000, led_off=True).encode()}
+        for change in (dict(ip="0.0.0.0"), dict(webhook=None), dict(port=5006),
+                       dict(https=True), dict(webhookType="other")):
+            with self.assertRaisesRegex(ValueError, "Webhook"):
+                app.check_release({**settings, **change}, cpu)
+        with self.assertRaisesRegex(ValueError, "PWR-LED"):
+            app.check_release(settings, {app.CPU: eco.unit(800000).encode()})
+        with self.assertRaisesRegex(ValueError, "800 MHz"):
+            app.check_release(settings, {app.CPU: eco.unit(1000000, led_off=True).encode()})
+
     def test_all_profiles(self):
         self.profiles()
         self.send()
