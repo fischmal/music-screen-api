@@ -47,3 +47,13 @@ class PowerTests(unittest.TestCase):
     def test_comma(self):
         data = measure(" [ 0,001] Linux\n [ 8,25] Undervoltage detected!", 200)
         self.assertEqual(data["boot_seconds"], 171.75)
+
+    @patch("deploy.power_test.subprocess.check_output")
+    def test_partial_event_uses_kernel_ring(self, run):
+        partial = BOOT + "[14.0] Voltage normalised"
+        run.side_effect = [partial, BOOT + "[9.0] Undervoltage detected!\n[14.0] Voltage normalised"]
+        data = read_boot(300)
+        self.assertEqual((data["source"], data["boot_seconds"]), ("dmesg", 5))
+        run.side_effect = [partial, partial]
+        with self.assertRaisesRegex(ValueError, "Keine Messung"):
+            read_boot(300)
