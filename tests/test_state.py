@@ -43,6 +43,28 @@ class StateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.data.station, "egoFM")
         self.assertEqual(self.data.trackname, "")
 
+    async def test_radio_start_then_song(self):
+        track = dict(type="radio", stationName="egoFM", title=" ZPSTR_BUFFERING ",
+                     artist="ZPSTREAM", album="ZPSTREAM_CONNECTING")
+        event = dict(playbackState="PLAYING", currentTrack=track)
+        await self.data.refresh(event)
+        self.assertEqual(self.data.trackname or self.data.station, "egoFM")
+        self.assertEqual((self.data.artist, self.data.album), ("", ""))
+        self.assertEqual(track["title"], " ZPSTR_BUFFERING ")
+        self.data.is_track_new()
+        track.update(title="On Air", artist="Band", album="Live")
+        self.response.json.return_value = event
+        await self.data.refresh()
+        self.assertTrue(self.data.is_track_new())
+        self.assertEqual((self.data.trackname, self.data.artist), ("On Air", "Band"))
+
+    async def test_radio_status_filter_is_narrow(self):
+        for kind, station, title in [("track", "", "ZPSTREAM"), ("radio", "", "ZPSTREAM"),
+                                     ("radio", "Fritz", "ZPSTREAM Live")]:
+            await self.data.refresh(dict(playbackState="PLAYING", currentTrack=dict(
+                type=kind, stationName=station, title=title, artist="Band")))
+            self.assertEqual(self.data.trackname, title)
+
     async def test_missing_track(self):
         self.response.json.return_value = {"playbackState": "PLAYING"}
         with self.assertLogs(api.__name__):
