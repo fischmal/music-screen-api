@@ -8,6 +8,8 @@ Stand 18.12.2026 · letzter fachlicher Merge [#25](https://github.com/fischmal/m
 - Beide Dienste aktiv, jeweils NRestarts 0. Bei pausierter Wiedergabe Webhook aktiv mit 139 Ereignissen, 5581 Abfragen, 30 s Kontrollintervall und vier erkannten Abweichungen. Die Zähler belegen keine vier dauerhaft verlorenen Ereignisse. Verfügbarer RAM 199 MiB, Swap belegt 37 MiB.
 - Nach 172800 Sekunden erneut prüfen. Neue Ereignisse anhand der Zeitstempel zählen, da die historischen Bits gesetzt bleiben können. Sichtprüfung von Titelwechsel, Radio und Standby ergänzen. Nach Sicherung der Messwerte bei weiteren Spannungsereignissen mit demselben Kabel am Anker gegenprüfen. Die Archivprobe steht aus.
 
+**Nachtrag 08:15 Uhr.** Nach 151627 s unverändert ein Spannungsereignis, beide Dienste aktiv ohne gezählten Neustart, vier Abweichungen bei 5588 Abfragen. Cover und Radiosender wechseln laut Sichtprüfung schnell. Beim Start von egoFM erscheint kurz eine Angabe ähnlich „ZPSTREAM“. Der genaue Text ist offen. Der Filter in #28 ist auf dem Pi noch nicht aktiv. Nach dem Update egoFM mehrfach starten und prüfen, ob zuerst der Sender und anschließend echte Titeldaten erscheinen. Bei erneutem Auftreten den genauen Text festhalten.
+
 ## Referenzinstallation
 
 - Raspberry Pi 3 Model A+, Raspberry Pi OS Trixie 32 Bit, 32-GB-microSD, HyperPixel 4.0 Square 720 × 720, Wayland mit labwc und XWayland. Zuletzt Python 3.13 und Node.js 20. Die Sonos-Wiedergabe erfolgt auf dem Lautsprecher.
