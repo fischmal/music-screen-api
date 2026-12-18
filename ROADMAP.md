@@ -1,11 +1,11 @@
 # Roadmap des Sonos-Displays
 
-Stand 16.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise](AGENTS.md)
+Stand 18.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise](AGENTS.md)
 
 ## Nächste Schritte in Reihenfolge
 
 1. **Läuft · Stabilität im Alltag.** Kurzes Kabel an der Busch-Jaeger-Steckdose belassen. Nach 24 und 48 Stunden die [Kontrolle am Pi](HANDOVER.md) durchführen. Ziel sind durchgehende Laufzeit, keine gemeldete Unterspannung, keine ungeklärten Neustarts sowie zuverlässige Cover, Pause und Wiederaufnahme. Abweichungen zuerst untersuchen.
-2. **Offen · Abschlussreview.** Seit dem ersten Claude-Review wurden B1–B5 in #16–20 und weitere Punkte in #24 bearbeitet. [Review-Auftrag](deploy/PR24.md) um #25 und die Alltagsergebnisse ergänzen. Besonders die Wiederholung bei langen Webhook-Intervallen, abgebrochene Downloads und unvollständige Kernelprotokolle prüfen. Ergebnisse mit Beleg und Entscheidung dokumentieren.
+2. **Code geprüft · Praxisergebnisse offen.** [Abschlussreview](deploy/PR24.md) zum Release-Kandidaten mit den Messwerten ergänzen. Für die Referenzinstallation die neue Archivprüfung mit `--require-release-profile` verwenden.
 3. **Offen · Sicherung aktualisieren.** [Backup-Verfahren](deploy/BACKUP.md) auf dem separaten Sicherungshost anwenden. Profil, lokale Einstellungen, Dienste, Webhook und LED-Regel mit dem Zielsystem abgleichen. Prüfsummen, Wiederherstellungsprobe, enthaltenen Commit und verbleibende manuelle Schritte festhalten.
 4. **In Vorbereitung · Erster Fork-Release.** Der [Changelog mit Release Notes](CHANGELOG.md) beschreibt `v1.0.0-rc.1` einschließlich Update und Rückweg. Den Kandidaten als Vorabversion kennzeichnen. Nach Alltagstest, Abschlussreview und Sicherungsprobe über die stabile Version `v1.0.0` entscheiden.
 
