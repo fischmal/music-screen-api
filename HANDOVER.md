@@ -1,14 +1,19 @@
 # Übergabe für den nächsten Chat
 
-Stand 18.12.2026 · letzter fachlicher Merge [#25](https://github.com/fischmal/music-screen-api/pull/25) · [0aa0f22](https://github.com/fischmal/music-screen-api/commit/0aa0f22937f07c105a4d69453d294b235801c79e)
+Stand 19.12.2026 · [#28](https://github.com/fischmal/music-screen-api/pull/28) · Pi auf 2088431
+
+**Ablesung am 19.12. um 15:56 Uhr MEZ.** Nach 73 h 48 min Systemlaufzeit zeigt dmesg weiterhin nur das unten beschriebene Ereignis von 4,16 s. Keine weitere Unterspannung protokolliert. Temperatur 45,1 °C, 214 MiB verfügbar, 54 MiB Swap belegt. Bei erneuten Ereignissen mit demselben Kabel am Anker gegenprüfen.
+
+Der neue Code lief erst am Ende der Messperiode. Zwei Dienststarts um 15:49 und 15:50 Uhr zeigen 2088431. Beide erreichten das Display im ersten Versuch. Der letzte Start setzte die Zähler zurück. Bei Wiedergabe war der Webhook aktiv, eine Meldung und keine erkannte Abweichung bei 138 Abfragen. Das Intervall beträgt bei Wiedergabe 10 s, in Pause 30 s. Senderwechsel und egoFM ohne Platzhalter bestätigt. Nach dem Start wurde das Logo aus dem Cache angezeigt. Die Warnung über abgeschnittene Bilddaten folgte erst beim Hintergrundabruf. Bei korrekter Anzeige den Cache beibehalten.
+
+**Nächster Schritt:** Archiv auf dem Sicherungshost mit [Release-Profil](deploy/BACKUP.md) prüfen und den enthaltenen Commit mit 2088431 vergleichen.
 
 **Zwischenstand am 18.12. um 08:12 Uhr MEZ.** Pi auf 0aa0f22, seit 151442,86 s (42 h 04 min) mit kurzem Kabel an der Busch-Jaeger-Steckdose. Der RC 7f2fd96 ergänzt gegenüber dem Pi nur Dokumentation. Kein separater 24-Stunden-Messpunkt gemeldet.
 
 - Ein Ereignis in dmesg von Sekunde 691,927 bis 696,087 (4,16 s), außerhalb des 180-s-Startfensters. Bis zur Ablesung keine weiteren Meldungen. get_throttled 0x50000, Temperatur 42,9 °C. Damit ist das Ziel eines durchgehend unterspannungsfreien Laufs verfehlt. Ursache offen.
 - Beide Dienste aktiv, jeweils NRestarts 0. Bei pausierter Wiedergabe Webhook aktiv mit 139 Ereignissen, 5581 Abfragen, 30 s Kontrollintervall und vier erkannten Abweichungen. Die Zähler belegen keine vier dauerhaft verlorenen Ereignisse. Verfügbarer RAM 199 MiB, Swap belegt 37 MiB.
-- Nach 172800 Sekunden erneut prüfen. Neue Ereignisse anhand der Zeitstempel zählen, da die historischen Bits gesetzt bleiben können. Sichtprüfung von Titelwechsel, Radio und Standby ergänzen. Nach Sicherung der Messwerte bei weiteren Spannungsereignissen mit demselben Kabel am Anker gegenprüfen. Die Archivprobe steht aus.
 
-**Nachtrag 08:15 Uhr.** Nach 151627 s unverändert ein Spannungsereignis, beide Dienste aktiv ohne gezählten Neustart, vier Abweichungen bei 5588 Abfragen. Cover und Radiosender wechseln laut Sichtprüfung schnell. Beim Start von egoFM erscheint kurz eine Angabe ähnlich „ZPSTREAM“. Der genaue Text ist offen. Der Filter in #28 ist auf dem Pi noch nicht aktiv. Nach dem Update egoFM mehrfach starten und prüfen, ob zuerst der Sender und anschließend echte Titeldaten erscheinen. Bei erneutem Auftreten den genauen Text festhalten.
+**Nachtrag 08:15 Uhr.** Nach 151627 s unverändert ein Spannungsereignis, beide Dienste aktiv ohne gezählten Neustart, vier Abweichungen bei 5588 Abfragen. Cover und Radiosender wechseln laut Sichtprüfung schnell. Beim Start von egoFM erscheint kurz eine Angabe ähnlich „ZPSTREAM“. Der genaue Text ist offen. Der Filter war zu diesem Zeitpunkt noch nicht aktiv.
 
 ## Referenzinstallation
 
@@ -29,9 +34,9 @@ Je Kombination ein gemeldeter Start bei 800 MHz Obergrenze. Auswertung mit [powe
 
 Das Kabel ist ein plausibler Einflussfaktor. Die Versuche messen weder Watt noch die Ursache des Spannungsabfalls. Das Skript überschreibt pro Kabelbezeichnung die letzte Messung. Vor weiteren Versuchen die JSON-Dateien unter `~/.local/state/music-screen-api/` je Versorgung separat sichern. Der automatische Vergleich verwendet immer die gespeicherte Langkabelreferenz.
 
-## Kontrolle auf dem Pi nach 24 und 48 Stunden
+## Kontrolle auf dem Pi
 
-Ab 17. bzw. 18.12.2026 gegen 14:10 Uhr Ortszeit, sofern derselbe Start fortbesteht. Die Befehle lesen nur den Zustand. Vor dem Teilen private Werte entfernen.
+Die Befehle lesen nur den Zustand. Vor dem Teilen private Werte entfernen.
 
 ```bash
 cd ~/music-screen-api || exit 1

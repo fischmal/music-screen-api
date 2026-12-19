@@ -1,13 +1,12 @@
 # Roadmap des Sonos-Displays
 
-Stand 18.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise](AGENTS.md)
+Stand 19.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise](AGENTS.md)
 
 ## Nächste Schritte in Reihenfolge
 
-1. **Läuft · Stabilität im Alltag.** Kurzes Kabel an der Busch-Jaeger-Steckdose belassen. Nach 24 und 48 Stunden die [Kontrolle am Pi](HANDOVER.md) durchführen. Ziel sind durchgehende Laufzeit, keine gemeldete Unterspannung, keine ungeklärten Neustarts sowie zuverlässige Cover, Pause und Wiederaufnahme. Abweichungen zuerst untersuchen.
-2. **Code geprüft · Praxisergebnisse offen.** [Abschlussreview](deploy/PR24.md) zum Release-Kandidaten mit den Messwerten ergänzen. Für die Referenzinstallation die neue Archivprüfung mit `--require-release-profile` verwenden.
-3. **Offen · Sicherung aktualisieren.** [Backup-Verfahren](deploy/BACKUP.md) auf dem separaten Sicherungshost anwenden. Profil, lokale Einstellungen, Dienste, Webhook und LED-Regel mit dem Zielsystem abgleichen. Prüfsummen, Wiederherstellungsprobe, enthaltenen Commit und verbleibende manuelle Schritte festhalten.
-4. **In Vorbereitung · Erster Fork-Release.** Der [Changelog mit Release Notes](CHANGELOG.md) beschreibt `v1.0.0-rc.1` einschließlich Update und Rückweg. Den Kandidaten als Vorabversion kennzeichnen. Nach Alltagstest, Abschlussreview und Sicherungsprobe über die stabile Version `v1.0.0` entscheiden.
+1. **Offen · Sicherung.** Auf dem Sicherungshost die [Archivprüfung](deploy/BACKUP.md) mit `--require-release-profile` ausführen und die enthaltenen Commits dokumentieren.
+2. **Vorbereitet · v1.0.0.** Nach erfolgreicher Sicherungsprobe den dokumentierten Stand mit den [Release Notes](CHANGELOG.md) veröffentlichen.
+3. **Beobachten · Stromversorgung.** Nach 73 h 48 min Systemlaufzeit ein Ereignis von 4,16 s. Bei Wiederholung mit demselben Kabel am Anker vergleichen. [Messwerte und Sichtprüfung](HANDOVER.md) · [Code-Review](deploy/PR24.md)
 
 ## Ideen ohne Umsetzungsauftrag
 
