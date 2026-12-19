@@ -1,5 +1,31 @@
 # Changelog · Sonos-Display
 
+## v1.0.0 · Sonos-Display für Raspberry Pi OS Trixie
+
+Das Display zeigt Musikcover, Senderlogos und Titel auf dem HyperPixel an. Lokale Sonos-Webhooks lösen die Anzeige aus. Kontrollabfragen erkennen verpasste Wechsel. Bei längeren API-Ausfällen geht das Display in Standby und kehrt nach der Erholung selbstständig zurück.
+
+### Seit v1.0.0-rc.1
+
+- Bei bekanntem Radiosender weicht ein technischer Platzhalter wie `ZPSTREAM` dem Sendernamen. Echte Titel bleiben sichtbar. Der Wechsel zwischen Sendern und der Start von egoFM wurden auf dem Pi bestätigt.
+- Die optionale [Archivprüfung](deploy/BACKUP.md) mit `--require-release-profile` prüft zusätzlich Webhook, lokale API, 800-MHz-Limit und LED-Regel.
+- Bei einer Spannungsnormalisierung ohne protokollierten Beginn versucht die Diagnose eine zweite Quelle. Bleiben beide unvollständig, entfällt die Messung.
+
+### Betrieb und Update
+
+Bei beschädigten Radio-Bildern kann weiterhin eine Warnung erscheinen. Ein bereits geladenes Senderlogo bleibt dabei sichtbar. Der Dienst muss dafür nicht neu gestartet werden.
+
+Auf dem Stand [2088431](https://github.com/fischmal/music-screen-api/commit/20884310cf0865776e12c32e2634c5b952aae520) ist der Anwendungscode bereits aktuell. Für ältere Trixie-Installationen zuerst lokale Einstellungen sichern und den bisherigen Commit mit `git rev-parse HEAD` festhalten. Nach Veröffentlichung bei sauberem Arbeitsbaum im Projektordner ausführen.
+
+```bash
+git fetch origin tag v1.0.0 &&
+git switch --detach v1.0.0 &&
+python3 deploy/install.py --check &&
+systemctl --user restart sonos-display.service &&
+python3 deploy/install.py --verify
+```
+
+Danach Senderwechsel, Pause und Aufwachen prüfen. Für den Rückweg den zuvor gesicherten Commit mit `git switch --detach <Commit>` wählen und den Anzeigedienst erneut starten. Für weitere Updates auf dem Hauptzweig mit `git switch master` zurückkehren. [Einrichtung und Betrieb](deploy/README.md)
+
 ## v1.0.0-rc.1 · Erster Release-Kandidat
 
 Das Sonos-Display startet auf dem Raspberry Pi 3 A+ mit dem Desktop und zeigt auf dem quadratischen HyperPixel Cover, Interpret und Album an. Für den laufenden Betrieb genügen der Pi mit lokaler Sonos-API und das erreichbare Sonos-System. Home Assistant und der Sicherungshost dürfen ausgeschaltet bleiben.
@@ -29,6 +55,6 @@ python3 deploy/install.py --verify
 
 Danach Musik, Radio, Pause und Wiederaufnahme prüfen. Bei Problemen mit `git switch --detach <vorheriger-Commit>` zum gesicherten Stand wechseln und den Anzeigedienst erneut starten. Für spätere Updates auf dem Hauptzweig mit `git switch master` zurückwechseln. Änderungen an Systemdiensten, Profilen und lokalen Einstellungen bei Bedarf separat aus der Sicherung zurückspielen. Für eine [Neuinstallation](https://github.com/fischmal/music-screen-api/blob/76483f0a9f4515b3a5dff1e6c4e823906c93b41e/deploy/README.md) gelten die vollständigen Einrichtungsschritte.
 
-### Vor der stabilen Freigabe
+### Offene Punkte zum Zeitpunkt des Release-Kandidaten
 
 Die Auswertung nach 24 und 48 Stunden, das Abschlussreview und die erneute Sicherungsprobe einschließlich Webhook und LED-Regel stehen aus. Die kurzen Startmessungen erlauben noch keine Aussage zur Stromversorgung im Dauerbetrieb.
