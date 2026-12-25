@@ -33,8 +33,9 @@ def checked_room(value):
 class SonosData():
     """Holds all data related to the chosen Sonos speaker."""
 
-    def __init__(self, api_host, api_port, sonos_room, session):
+    def __init__(self, api_host, api_port, sonos_room, session, stations=None):
         """Initialize the object."""
+        self.stations = stations
         self.api_host = api_host
         self.api_port = api_port
         self.retry_at = 0
@@ -60,6 +61,7 @@ class SonosData():
         self.artist = ""
         self.album = ""
         self.station = ""
+        self.station_logo = ""
         self.duration = 0
         self.image_uri = ""
         self.status = ""
@@ -116,6 +118,16 @@ class SonosData():
         self.album = payload['currentTrack'].get('album', "")
         self.station = payload['currentTrack'].get('stationName', "")
         self.uri = payload['currentTrack'].get('uri', "")
+
+        self.station_logo = ""
+        if self.type == "radio" and not self.station.strip() and self.stations is not None:
+            # Streams started by Home Assistant carry no station name.
+            found = self.stations.current(self.uri)
+            if found:
+                self.station = found["name"]
+                self.station_logo = found["logo"]
+                # Same layout as a Sonos favorite, including "artist - title" splitting.
+                self.artist = self.artist or self.station
 
         if self.type == "radio" and self.station.strip():
             if _RADIO_STATUS.fullmatch(self.raw_trackname.strip()):

@@ -15,6 +15,18 @@ Der neue Code lief erst am Ende der Messperiode. Zwei Dienststarts um 15:49 und 
 
 **Nachtrag 08:15 Uhr.** Nach 151627 s unverändert ein Spannungsereignis, beide Dienste aktiv ohne gezählten Neustart, vier Abweichungen bei 5588 Abfragen. Cover und Radiosender wechseln laut Sichtprüfung schnell. Beim Start von egoFM erscheint kurz eine Angabe ähnlich „ZPSTREAM“. Der genaue Text ist offen. Der Filter war zu diesem Zeitpunkt noch nicht aktiv.
 
+## Radiosender aus Home Assistant
+
+**Stand 25.12.2026, noch nicht auf dem Pi installiert.** Auslöser war Deutschlandfunk aus der Radiosuche. `/status` zeigte `station: Radio`, leeres `image_uri` und nur `x-rincon-mp3radio://…` als Adresse. `radio_stations.py` ermittelt daraus Name und Logo. Radio Browser findet per `byurl` nur die eingetragene Adresse, Home Assistant spielt aber die aufgelöste. Dann hilft der Name aus dem Stream (`icy-name`) mit Abgleich beider Adressen.
+
+Erkennung ohne Eingriff in den laufenden Dienst prüfen:
+
+```bash
+python3 radio_stations.py 'x-rincon-mp3radio://st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3?aggregator=web'
+```
+
+Unbekannte Sender erscheinen weiter als „Radio“ und werden nach einer Stunde erneut gesucht. SVG- und ICO-Logos werden nicht unterstützt. Offen sind Trefferquote und Bildqualität am Gerät.
+
 ## Referenzinstallation
 
 - Raspberry Pi 3 Model A+, Raspberry Pi OS Trixie 32 Bit, 32-GB-microSD, HyperPixel 4.0 Square 720 × 720, Wayland mit labwc und XWayland. Zuletzt Python 3.13 und Node.js 20. Die Sonos-Wiedergabe erfolgt auf dem Lautsprecher.

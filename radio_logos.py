@@ -1,6 +1,7 @@
 """Non-blocking radio artwork lookup. Persist only validated station logos."""
 import asyncio
 import hashlib
+from io import BytesIO
 import json
 import logging
 import performance as perf
@@ -11,12 +12,15 @@ import time
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from aiohttp import ClientError
+from PIL import Image
 from music_covers import MAX_IMAGE, read_limited
+from radio_stations import fetch_logo
 
 LOG = logging.getLogger(__name__)
 DAY = 86400
 MAX_FILE = MAX_IMAGE
 MAX_CACHE = 50 * 1024 * 1024
+MIN_CANVAS = 240
 
 
 def candidates(uri):
@@ -64,6 +68,15 @@ def save(directory, path, data):
         old.unlink()
 
 
+def on_canvas(image):
+    """Web logos vary in shape and transparency. The display expects an opaque square."""
+    image = image.convert("RGBA")
+    edge = max(*image.size, MIN_CANVAS)
+    canvas = Image.new("RGB", (edge, edge), "white")
+    canvas.paste(image, ((edge - image.width) // 2, (edge - image.height) // 2), image)
+    return canvas
+
+
 class RadioLogos:
     def __init__(self, session, api, decode, directory=None):
         self.session = session
@@ -73,6 +86,7 @@ class RadioLogos:
         self.favorites = {}
         self.refresh_at = 0
         self.key = self.task = self.image = None
+        self.web_logo = ""
         self.retry_at = 0
         self.changed = False
 
@@ -103,11 +117,12 @@ class RadioLogos:
             and time.monotonic() >= self.retry_at
         )
 
-    def current(self, station, url):
+    def current(self, station, url, web_logo=""):
         key = (station.strip().casefold(), url)
         if key != self.key:
             self.reset()
             self.key = key
+        self.web_logo = web_logo
         if self.task is None and time.monotonic() >= self.retry_at:
             self.task = asyncio.create_task(self._resolve(*key))
         self.changed = False
@@ -182,6 +197,19 @@ class RadioLogos:
                     save(self.directory, path, data)
                     LOG.info("Station logo cached for %s via %s", station, label)
                     return
+            if self.web_logo:
+                with perf.stage("download_ms"):
+                    data = await fetch_logo(self.session, self.web_logo)
+                image = self._logo(data)
+                if image is not None:
+                    self.image = on_canvas(image)
+                    self.changed = True
+                    perf.field("source", "Radio_Browser")
+                    out = BytesIO()
+                    self.image.save(out, "PNG")
+                    if out.tell() <= MAX_FILE:
+                        save(self.directory, path, out.getvalue())
+                    LOG.info("Station logo cached for %s via Radio Browser", station)
         except (OSError, ValueError, ClientError, asyncio.TimeoutError) as err:
             LOG.warning("Radio logo unavailable: %s", type(err).__name__)
         finally:

@@ -1,5 +1,9 @@
 # Changelog · Sonos-Display
 
+## Unveröffentlicht
+
+- **Radiosender aus Home Assistant.** Beim Start über Radio Browser in Home Assistant erhält Sonos nur die Stream-Adresse. Das Display ermittelt Name und Logo jetzt selbst über Radio Browser und ersatzweise den Sendernamen aus dem Stream. Ergebnisse liegen in `~/.cache/music-screen-api/stations.json`. Sonos-Favoriten bleiben unverändert. Adressen im Heimnetz werden nicht abgefragt.
+
 ## v1.0.0 · Sonos-Display für Raspberry Pi OS Trixie
 
 Das Display zeigt Musikcover, Senderlogos und Titel auf dem HyperPixel an. Lokale Sonos-Webhooks lösen die Anzeige aus. Kontrollabfragen erkennen verpasste Wechsel. Bei längeren API-Ausfällen geht das Display in Standby und kehrt nach der Erholung selbstständig zurück.
