@@ -54,6 +54,7 @@ class SonosWebhook:
         """Report the status of the application."""
         payload = copy.copy(vars(self.sonos_data))
         payload.pop("session")
+        payload.pop("stations", None)
         payload.pop("_event_track", None)
         payload["poll_interval_s"] = self.sonos_data.poll_interval
         return web.json_response(payload)

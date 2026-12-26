@@ -6,7 +6,7 @@ import asyncio
 import logging
 import re
 import time
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 import sonos_settings
 
 from aiohttp import ClientError, ClientTimeout
@@ -16,6 +16,9 @@ _LOGGER = logging.getLogger(__name__)
 
 # Only standalone radio status tokens. Leave song titles and raw event identity intact.
 _RADIO_STATUS = re.compile(r"(?:ZPSTREAM|ZPSTR(?:EAM)?_[A-Z0-9_]+)", re.I)
+
+# Sonos shows the file name of a stream until the station sends a title.
+_STREAM_FILE = re.compile(r"\S+\.(?:mp3|aac|m3u8?|pls|ogg|opus|flac)(?:\?\S*)?", re.I)
 
 PLAYING_CHECK_SECONDS = 10
 IDLE_CHECK_SECONDS = 30
@@ -30,11 +33,20 @@ def checked_room(value):
     return value
 
 
+def is_stream_file(title, uri):
+    """Recognize the end of the stream address, or an audio file name, used as a title."""
+    title = title.strip()
+    path, mark, query = uri.partition("?")
+    return bool(title) and (unquote(title) == unquote(path.rpartition("/")[2] + mark + query)
+                            or _STREAM_FILE.fullmatch(title) is not None)
+
+
 class SonosData():
     """Holds all data related to the chosen Sonos speaker."""
 
-    def __init__(self, api_host, api_port, sonos_room, session):
+    def __init__(self, api_host, api_port, sonos_room, session, stations=None):
         """Initialize the object."""
+        self.stations = stations
         self.api_host = api_host
         self.api_port = api_port
         self.retry_at = 0
@@ -60,6 +72,7 @@ class SonosData():
         self.artist = ""
         self.album = ""
         self.station = ""
+        self.station_logo = ""
         self.duration = 0
         self.image_uri = ""
         self.status = ""
@@ -117,8 +130,18 @@ class SonosData():
         self.station = payload['currentTrack'].get('stationName', "")
         self.uri = payload['currentTrack'].get('uri', "")
 
+        self.station_logo = ""
+        if self.type == "radio" and not self.station.strip() and self.stations is not None:
+            # Streams started by Home Assistant carry no station name.
+            found = self.stations.current(self.uri)
+            if found:
+                self.station = found["name"]
+                self.station_logo = found["logo"]
+                # Same layout as a Sonos favorite, including "artist - title" splitting.
+                self.artist = self.artist or self.station
+
         if self.type == "radio" and self.station.strip():
-            if _RADIO_STATUS.fullmatch(self.raw_trackname.strip()):
+            if _RADIO_STATUS.fullmatch(self.raw_trackname.strip()) or is_stream_file(self.raw_trackname, self.uri):
                 self.raw_trackname = ""
             if _RADIO_STATUS.fullmatch(self.artist.strip()):
                 self.artist = ""
@@ -189,7 +212,8 @@ class SonosData():
             self.station = find_unknown_radio_station_name(self.raw_trackname)
 
         # Clear uninteresting tracknames
-        if self.raw_trackname.startswith("x-sonosapi-") or self.raw_trackname.endswith(".m3u8") or self.raw_trackname.endswith(".mp3"):
+        if self.raw_trackname.startswith("x-sonosapi-") or self.raw_trackname.endswith(".m3u8") or self.raw_trackname.endswith(".mp3") or (
+                self.type == "radio" and is_stream_file(self.raw_trackname, self.uri)):
             self.trackname = ""
         else:
             self.trackname = self.raw_trackname

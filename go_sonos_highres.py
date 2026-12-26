@@ -20,6 +20,7 @@ from PIL import Image
 
 import async_demaster
 from radio_logos import RadioLogos
+from radio_stations import RadioStations
 from music_covers import MAX_IMAGE, MusicCovers, read_limited, speaker
 from display_controller import DisplayController, SonosDisplaySetupError
 from sonos_user_data import SonosData
@@ -337,7 +338,7 @@ async def render_frame(session, sonos_data, display, prepare):
             if music:
                 pil_image = music.current()
             elif radio:
-                pil_image = logos.current(sonos_data.station, cover_url)
+                pil_image = logos.current(sonos_data.station, cover_url, getattr(sonos_data, "station_logo", ""))
                 perf.field("cover", "radio_ready" if pil_image is not None else "radio_pending")
             else:
                 pil_image = await load_cover(
@@ -473,11 +474,13 @@ async def main():
 
 
 async def monitor(session, display, sonos_room):
+    stations = RadioStations(session)
     sonos_data = SonosData(
         sonos_settings.sonos_http_api_address,
         sonos_settings.sonos_http_api_port,
         sonos_room,
         session,
+        stations,
     )
 
     display.music_covers = MusicCovers(
@@ -495,7 +498,8 @@ async def monitor(session, display, sonos_room):
     try:
         await webhook.listen()
         while True:
-            if sonos_data.poll_due():
+            if sonos_data.poll_due() or (stations.changed and sonos_data.is_playing()):
+                stations.changed = False
                 with perf.measure("poll"):
                     with perf.stage("api_ms"):
                         await sonos_data.refresh()
@@ -512,6 +516,7 @@ async def monitor(session, display, sonos_room):
             display.music_covers.tick()
             await asyncio.sleep(1)
     finally:
+        stations.reset()
         display.music_covers.reset()
         display.radio_logos.reset()
         await webhook.stop()

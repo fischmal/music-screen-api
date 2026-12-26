@@ -1,12 +1,12 @@
 # Übergabe für den nächsten Chat
 
-Stand 19.12.2026 · [#28](https://github.com/fischmal/music-screen-api/pull/28) · Pi auf 2088431
+Stand 26.12.2026 · [#30](https://github.com/fischmal/music-screen-api/pull/30) · Pi mit dem Funktionsstand 3443cc2
 
 **Ablesung am 19.12. um 15:56 Uhr MEZ.** Nach 73 h 48 min Systemlaufzeit zeigt dmesg weiterhin nur das unten beschriebene Ereignis von 4,16 s. Keine weitere Unterspannung protokolliert. Temperatur 45,1 °C, 214 MiB verfügbar, 54 MiB Swap belegt. Bei erneuten Ereignissen mit demselben Kabel am Anker gegenprüfen.
 
 Der neue Code lief erst am Ende der Messperiode. Zwei Dienststarts um 15:49 und 15:50 Uhr zeigen 2088431. Beide erreichten das Display im ersten Versuch. Der letzte Start setzte die Zähler zurück. Bei Wiedergabe war der Webhook aktiv, eine Meldung und keine erkannte Abweichung bei 138 Abfragen. Das Intervall beträgt bei Wiedergabe 10 s, in Pause 30 s. Senderwechsel und egoFM ohne Platzhalter bestätigt. Nach dem Start wurde das Logo aus dem Cache angezeigt. Die Warnung über abgeschnittene Bilddaten folgte erst beim Hintergrundabruf. Bei korrekter Anzeige den Cache beibehalten.
 
-**Nächster Schritt:** Archiv auf dem Sicherungshost mit [Release-Profil](deploy/BACKUP.md) prüfen und den enthaltenen Commit mit 2088431 vergleichen.
+**Nächster Schritt:** Archiv auf dem Sicherungshost mit [Release-Profil](deploy/BACKUP.md) prüfen und den enthaltenen Commit mit dem Stand auf dem Pi vergleichen.
 
 **Zwischenstand am 18.12. um 08:12 Uhr MEZ.** Pi auf 0aa0f22, seit 151442,86 s (42 h 04 min) mit kurzem Kabel an der Busch-Jaeger-Steckdose. Der RC 7f2fd96 ergänzt gegenüber dem Pi nur Dokumentation. Kein separater 24-Stunden-Messpunkt gemeldet.
 
@@ -14,6 +14,20 @@ Der neue Code lief erst am Ende der Messperiode. Zwei Dienststarts um 15:49 und 
 - Beide Dienste aktiv, jeweils NRestarts 0. Bei pausierter Wiedergabe Webhook aktiv mit 139 Ereignissen, 5581 Abfragen, 30 s Kontrollintervall und vier erkannten Abweichungen. Die Zähler belegen keine vier dauerhaft verlorenen Ereignisse. Verfügbarer RAM 199 MiB, Swap belegt 37 MiB.
 
 **Nachtrag 08:15 Uhr.** Nach 151627 s unverändert ein Spannungsereignis, beide Dienste aktiv ohne gezählten Neustart, vier Abweichungen bei 5588 Abfragen. Cover und Radiosender wechseln laut Sichtprüfung schnell. Beim Start von egoFM erscheint kurz eine Angabe ähnlich „ZPSTREAM“. Der genaue Text ist offen. Der Filter war zu diesem Zeitpunkt noch nicht aktiv.
+
+## Radiosender aus Home Assistant
+
+**Gerätetest am 26.12.2026 mit 269a984.** Update ohne Fehler, beide Dienste aktiv. Deutschlandfunk, BR 3, egoFM Bayern und ein weiterer Sender aus der Suche zeigen das passende Logo, bei laufender Musik auch Titel und Interpret. Zwei Textfehler fielen auf: der Dateiname des Streams als Titel bei egoFM und „MP3 128k“ im Namen von Deutschlandfunk. Beide sind mit 3443cc2 behoben. Der Nachtest am selben Abend zeigt „Deutschlandfunk“ und „egoFM Bayern“ mit sauberen Titeln. egoFM als Sonos-Favorit erscheint unverändert. „egoFM Bayern“ heißt der Eintrag bei Radio Browser so und bleibt bewusst stehen.
+
+Auslöser war Deutschlandfunk aus der Radiosuche. `/status` zeigte `station: Radio`, leeres `image_uri` und nur `x-rincon-mp3radio://…` als Adresse. `radio_stations.py` ermittelt daraus Name und Logo. Radio Browser findet per `byurl` nur die eingetragene Adresse, Home Assistant spielt aber die aufgelöste. Dann hilft der Name aus dem Stream (`icy-name`) mit Abgleich beider Adressen.
+
+Erkennung ohne Eingriff in den laufenden Dienst prüfen:
+
+```bash
+python3 radio_stations.py 'x-rincon-mp3radio://st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3?aggregator=web'
+```
+
+Unbekannte Sender erscheinen weiter als „Radio“ und werden nach einer Stunde erneut gesucht. SVG- und ICO-Logos werden nicht unterstützt. Offen ist die Trefferquote bei weiteren Sendern.
 
 ## Referenzinstallation
 
