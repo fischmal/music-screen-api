@@ -1,9 +1,23 @@
 # Changelog · Sonos-Display
 
-## Unveröffentlicht
+## v1.1.0 · Radiosender aus Home Assistant
 
 - **Radiosender aus Home Assistant.** Beim Start über Radio Browser in Home Assistant erhält Sonos nur die Stream-Adresse. Das Display ermittelt Name und Logo jetzt selbst über Radio Browser und ersatzweise den Sendernamen aus dem Stream. Ergebnisse liegen in `~/.cache/music-screen-api/stations.json`. Sonos-Favoriten bleiben unverändert. Adressen im Heimnetz werden nicht abgefragt.
 - **Radiotitel.** Dateinamen des Streams wie `egofm.mp3?…` erscheinen nicht mehr als Titel. Technische Zusätze wie „MP3 128k“ entfallen im Sendernamen.
+
+### Betrieb und Update
+
+Das Display fragt Home Assistant nicht ab. Radio Browser wird nur bei Sendern ohne Namen genutzt und darf ausfallen. Logos hängen von der Qualität bei Radio Browser ab, SVG und ICO werden nicht angezeigt. Nach Veröffentlichung bei sauberem Arbeitsbaum im Projektordner ausführen.
+
+```bash
+git fetch origin tag v1.1.0 &&
+git switch --detach v1.1.0 &&
+python3 deploy/install.py --check &&
+systemctl --user restart sonos-display.service &&
+python3 deploy/install.py --verify
+```
+
+Für den Rückweg `git switch --detach v1.0.0` wählen und den Anzeigedienst erneut starten.
 
 ## v1.0.0 · Sonos-Display für Raspberry Pi OS Trixie
 

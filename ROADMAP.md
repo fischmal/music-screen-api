@@ -1,14 +1,12 @@
 # Roadmap des Sonos-Displays
 
-Stand 19.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise](AGENTS.md)
+Stand 26.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise](AGENTS.md)
 
 ## Nächste Schritte in Reihenfolge
 
 1. **Offen · Sicherung.** Auf dem Sicherungshost die [Archivprüfung](deploy/BACKUP.md) mit `--require-release-profile` ausführen und die enthaltenen Commits dokumentieren.
-2. **Vorbereitet · v1.0.0.** Nach erfolgreicher Sicherungsprobe den dokumentierten Stand mit den [Release Notes](CHANGELOG.md) veröffentlichen.
+2. **Vorbereitet · v1.1.0.** Radiosender aus Home Assistant mit den [Release Notes](CHANGELOG.md) veröffentlichen. v1.0.0 ist seit 19.12.2026 veröffentlicht.
 3. **Beobachten · Stromversorgung.** Nach 73 h 48 min Systemlaufzeit ein Ereignis von 4,16 s. Bei Wiederholung mit demselben Kabel am Anker vergleichen. [Messwerte und Sichtprüfung](HANDOVER.md) · [Code-Review](deploy/PR24.md)
-
-4. **Nachtest offen · Radiosender aus Home Assistant.** Name, Logo und Titel am 26.12. auf dem Pi bestätigt. Noch prüfen: bereinigte Texte bei Deutschlandfunk und egoFM aus der Suche sowie egoFM als Favorit. [Ablauf](HANDOVER.md)
 
 ## Ideen ohne Umsetzungsauftrag
 
@@ -24,6 +22,7 @@ Die Links führen zu den jeweiligen Änderungen. Den Praxistest am Gerät separa
 - [#1](https://github.com/fischmal/music-screen-api/pull/1) Cover bei eingeblendetem Text nur einmal skalieren
 - [#2](https://github.com/fischmal/music-screen-api/pull/2) Cover vollständig prüfen und bei Titelwechseln wiederverwenden
 - [#3](https://github.com/fischmal/music-screen-api/pull/3) Radio: vollständige Senderlogos aus Sonos-Favoriten laden und lokal speichern
+- [#30](https://github.com/fischmal/music-screen-api/pull/30) Radio: Sender aus der Radiosuche in Home Assistant mit Name und Logo anzeigen
 - [#4](https://github.com/fischmal/music-screen-api/pull/4) HyperPixel über den Kernel steuern und Display per systemd automatisch starten
 - [#5](https://github.com/fischmal/music-screen-api/pull/5) Künstler und Album auf dem HyperPixel größer und lesbarer anzeigen
 - [#6](https://github.com/fischmal/music-screen-api/pull/6) Interpret und Album visuell trennen und unteren Rand vergrößern
