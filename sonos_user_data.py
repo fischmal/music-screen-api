@@ -6,7 +6,7 @@ import asyncio
 import logging
 import re
 import time
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 import sonos_settings
 
 from aiohttp import ClientError, ClientTimeout
@@ -16,6 +16,9 @@ _LOGGER = logging.getLogger(__name__)
 
 # Only standalone radio status tokens. Leave song titles and raw event identity intact.
 _RADIO_STATUS = re.compile(r"(?:ZPSTREAM|ZPSTR(?:EAM)?_[A-Z0-9_]+)", re.I)
+
+# Sonos shows the file name of a stream until the station sends a title.
+_STREAM_FILE = re.compile(r"\S+\.(?:mp3|aac|m3u8?|pls|ogg|opus|flac)(?:\?\S*)?", re.I)
 
 PLAYING_CHECK_SECONDS = 10
 IDLE_CHECK_SECONDS = 30
@@ -28,6 +31,14 @@ def checked_room(value):
             or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", value.lstrip())):
         raise ValueError("Invalid Sonos room")
     return value
+
+
+def is_stream_file(title, uri):
+    """Recognize the end of the stream address, or an audio file name, used as a title."""
+    title = title.strip()
+    path, mark, query = uri.partition("?")
+    return bool(title) and (unquote(title) == unquote(path.rpartition("/")[2] + mark + query)
+                            or _STREAM_FILE.fullmatch(title) is not None)
 
 
 class SonosData():
@@ -130,7 +141,7 @@ class SonosData():
                 self.artist = self.artist or self.station
 
         if self.type == "radio" and self.station.strip():
-            if _RADIO_STATUS.fullmatch(self.raw_trackname.strip()):
+            if _RADIO_STATUS.fullmatch(self.raw_trackname.strip()) or is_stream_file(self.raw_trackname, self.uri):
                 self.raw_trackname = ""
             if _RADIO_STATUS.fullmatch(self.artist.strip()):
                 self.artist = ""
@@ -201,7 +212,8 @@ class SonosData():
             self.station = find_unknown_radio_station_name(self.raw_trackname)
 
         # Clear uninteresting tracknames
-        if self.raw_trackname.startswith("x-sonosapi-") or self.raw_trackname.endswith(".m3u8") or self.raw_trackname.endswith(".mp3"):
+        if self.raw_trackname.startswith("x-sonosapi-") or self.raw_trackname.endswith(".m3u8") or self.raw_trackname.endswith(".mp3") or (
+                self.type == "radio" and is_stream_file(self.raw_trackname, self.uri)):
             self.trackname = ""
         else:
             self.trackname = self.raw_trackname

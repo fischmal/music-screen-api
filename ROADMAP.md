@@ -8,7 +8,7 @@ Stand 19.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise]
 2. **Vorbereitet · v1.0.0.** Nach erfolgreicher Sicherungsprobe den dokumentierten Stand mit den [Release Notes](CHANGELOG.md) veröffentlichen.
 3. **Beobachten · Stromversorgung.** Nach 73 h 48 min Systemlaufzeit ein Ereignis von 4,16 s. Bei Wiederholung mit demselben Kabel am Anker vergleichen. [Messwerte und Sichtprüfung](HANDOVER.md) · [Code-Review](deploy/PR24.md)
 
-4. **Gerätetest offen · Radiosender aus Home Assistant.** Name und Logo über Radio Browser. Auf dem Pi mit Deutschlandfunk, einem weiteren Sender aus der Suche und egoFM als Favorit prüfen. [Ablauf](HANDOVER.md)
+4. **Nachtest offen · Radiosender aus Home Assistant.** Name, Logo und Titel am 26.12. auf dem Pi bestätigt. Noch prüfen: bereinigte Texte bei Deutschlandfunk und egoFM aus der Suche sowie egoFM als Favorit. [Ablauf](HANDOVER.md)
 
 ## Ideen ohne Umsetzungsauftrag
 

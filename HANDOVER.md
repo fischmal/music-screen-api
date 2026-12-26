@@ -17,7 +17,9 @@ Der neue Code lief erst am Ende der Messperiode. Zwei Dienststarts um 15:49 und 
 
 ## Radiosender aus Home Assistant
 
-**Stand 25.12.2026, noch nicht auf dem Pi installiert.** Auslöser war Deutschlandfunk aus der Radiosuche. `/status` zeigte `station: Radio`, leeres `image_uri` und nur `x-rincon-mp3radio://…` als Adresse. `radio_stations.py` ermittelt daraus Name und Logo. Radio Browser findet per `byurl` nur die eingetragene Adresse, Home Assistant spielt aber die aufgelöste. Dann hilft der Name aus dem Stream (`icy-name`) mit Abgleich beider Adressen.
+**Gerätetest am 26.12.2026 mit 269a984.** Update ohne Fehler, beide Dienste aktiv. Deutschlandfunk, BR 3, egoFM Bayern und ein weiterer Sender aus der Suche zeigen das passende Logo, bei laufender Musik auch Titel und Interpret. Zwei Textfehler fielen auf: der Dateiname des Streams als Titel bei egoFM und „MP3 128k“ im Namen von Deutschlandfunk. Beide sind im Folgecommit behoben, der Nachtest auf dem Pi steht aus. egoFM als Sonos-Favorit wurde mit diesem Stand noch nicht gemeldet.
+
+Auslöser war Deutschlandfunk aus der Radiosuche. `/status` zeigte `station: Radio`, leeres `image_uri` und nur `x-rincon-mp3radio://…` als Adresse. `radio_stations.py` ermittelt daraus Name und Logo. Radio Browser findet per `byurl` nur die eingetragene Adresse, Home Assistant spielt aber die aufgelöste. Dann hilft der Name aus dem Stream (`icy-name`) mit Abgleich beider Adressen.
 
 Erkennung ohne Eingriff in den laufenden Dienst prüfen:
 
@@ -25,7 +27,7 @@ Erkennung ohne Eingriff in den laufenden Dienst prüfen:
 python3 radio_stations.py 'x-rincon-mp3radio://st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3?aggregator=web'
 ```
 
-Unbekannte Sender erscheinen weiter als „Radio“ und werden nach einer Stunde erneut gesucht. SVG- und ICO-Logos werden nicht unterstützt. Offen sind Trefferquote und Bildqualität am Gerät.
+Unbekannte Sender erscheinen weiter als „Radio“ und werden nach einer Stunde erneut gesucht. SVG- und ICO-Logos werden nicht unterstützt. Offen ist die Trefferquote bei weiteren Sendern.
 
 ## Referenzinstallation
 

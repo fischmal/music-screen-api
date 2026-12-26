@@ -9,6 +9,7 @@ import ipaddress
 import json
 import logging
 from pathlib import Path
+import re
 import socket
 import sys
 import tempfile
@@ -29,6 +30,9 @@ AGE = 30 * 86400
 RETRY_MISSING = 3600
 RETRY_ERROR = 60
 GENERIC = {"no name", "unnamed server", "unspecified name", "this is my server name", "default stream", "stream", "radio"}
+# Trailing stream details such as "| MP3 128k" or "(AAC+ 64 kbps)", never bare numbers.
+_CODEC = r"(?:mp3|he-?aac(?:v2)?|aacp|aac\+?|ogg|opus|flac|hls|\d{2,3}\s?(?:kbps|kbit/s|kb/s|k))"
+TECHNICAL = re.compile(rf"(?:[\s|,/(\[@-]+{_CODEC})+[\s)\]]*$", re.I)
 ERRORS = (ClientError, asyncio.TimeoutError, OSError, ValueError)
 
 
@@ -72,9 +76,20 @@ def clean_name(value):
     return "" if value.casefold() in GENERIC else value
 
 
+def short_name(value):
+    """Drop stream details and an abbreviation that only repeats the name."""
+    value = TECHNICAL.sub("", value).strip() or value
+    first, separator, rest = value.partition(" | ")
+    if separator and rest.isupper() and len(rest) <= 4 and first[:1].upper() == rest[0]:
+        letters = iter(first.upper())
+        if all(letter in letters for letter in rest):
+            return first
+    return value
+
+
 def station(row, name=""):
     logo = row.get("favicon")
-    return {"name": clean_name(row.get("name")) or name,
+    return {"name": short_name(clean_name(row.get("name"))) or name,
             "logo": logo if isinstance(logo, str) and public_url(logo) else ""}
 
 
@@ -160,11 +175,11 @@ async def identify(session, uri):
         # byurl knows only the submitted address, Home Assistant plays the resolved one.
         rows = await query(session, hosts, "search", name=name)
     except ERRORS:
-        return {"name": name, "logo": "", "partial": True}
+        return {"name": short_name(name), "logo": "", "partial": True}
     wanted = {address(url) for url in urls}
     same = [row for row in rows if wanted & {address(row.get("url")), address(row.get("url_resolved"))}]
     exact = [row for row in rows if clean_name(row.get("name")).casefold() == name.casefold()]
-    found = best(same, name) or {"name": name, "logo": ""}
+    found = best(same, short_name(name)) or {"name": short_name(name), "logo": ""}
     if not found["logo"]:
         found["logo"] = (best(exact, name) or found)["logo"]
     return found
@@ -198,7 +213,7 @@ class RadioStations:
     def _load(self):
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-            return {uri: row for uri, row in data.items()
+            return {uri: dict(row, name=short_name(row["name"])) for uri, row in data.items()
                     if isinstance(row, dict) and isinstance(row.get("name"), str) and row["name"]
                     and isinstance(row.get("logo"), str) and isinstance(row.get("time"), (int, float))}
         except (OSError, ValueError, AttributeError):

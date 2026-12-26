@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 - **Radiosender aus Home Assistant.** Beim Start über Radio Browser in Home Assistant erhält Sonos nur die Stream-Adresse. Das Display ermittelt Name und Logo jetzt selbst über Radio Browser und ersatzweise den Sendernamen aus dem Stream. Ergebnisse liegen in `~/.cache/music-screen-api/stations.json`. Sonos-Favoriten bleiben unverändert. Adressen im Heimnetz werden nicht abgefragt.
+- **Radiotitel.** Dateinamen des Streams wie `egofm.mp3?…` erscheinen nicht mehr als Titel. Technische Zusätze wie „MP3 128k“ entfallen im Sendernamen.
 
 ## v1.0.0 · Sonos-Display für Raspberry Pi OS Trixie
 

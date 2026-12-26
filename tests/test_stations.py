@@ -44,6 +44,16 @@ class AddressTests(unittest.TestCase):
         for value in (None, 5, "", "no name", "Unspecified name"):
             self.assertEqual(rs.clean_name(value), "")
 
+    def test_short_names(self):
+        for value, expected in (("Deutschlandfunk | DLF | MP3 128k", "Deutschlandfunk"),
+                                ("egoFM Bayern (AAC+ 64 kbps)", "egoFM Bayern"),
+                                ("NDR Info - 128 kbit/s MP3", "NDR Info"),
+                                ("ANTENNE BAYERN | Top 40", "ANTENNE BAYERN | Top 40"),
+                                ("SWR3 | POP", "SWR3 | POP"), ("Radio 100", "Radio 100"),
+                                ("BAYERN 3", "BAYERN 3"), ("1LIVE", "1LIVE"), ("MP3 128k", "MP3"), ("", "")):
+            with self.subTest(value):
+                self.assertEqual(rs.short_name(value), expected)
+
     def test_prefers_logo_and_rejects_local_logo(self):
         rows = [{"name": "A", "favicon": "http://10.0.0.1/a.png"}, {"name": "B", "favicon": LOGO}]
         self.assertEqual(rs.best(rows), {"name": "B", "logo": LOGO})
@@ -119,6 +129,23 @@ class StationTests(unittest.IsolatedAsyncioTestCase):
         await self.stations.task
         await self.data.refresh(event("Bilderbuch - Bungalow"))
         self.assertEqual((self.data.artist, self.data.trackname), ("Bilderbuch", "Bungalow"))
+
+    async def test_file_name_is_no_title(self):
+        uri = rs.PREFIX + "streams.example.org/egofm.mp3?ar-distributor=radio-browser&x=a%20b"
+        self.identify.return_value = {"name": "egoFM Bayern", "logo": LOGO}
+        await self.data.refresh(event(uri.rpartition("/")[2], uri=uri))
+        self.assertEqual((self.data.station, self.data.trackname), ("Radio", ""))
+        await self.stations.task
+        for title in (uri.rpartition("/")[2], "egofm.mp3?ar-distributor=radio-browser&x=a b"):
+            await self.data.refresh(event(title, uri=uri))
+            self.assertEqual((self.data.trackname, self.data.artist), ("", "egoFM Bayern"))
+        await self.data.refresh(event("Mr. Brightside", uri=uri))
+        self.assertEqual(self.data.trackname, "Mr. Brightside")
+
+    async def test_long_name_in_existing_cache_is_shortened(self):
+        self.path.parent.mkdir()
+        self.path.write_text(json.dumps({URI: {"name": "Deutschlandfunk | DLF | MP3 128k", "logo": LOGO, "time": 9e9}}))
+        self.assertEqual(rs.RadioStations(None, self.path).known[URI]["name"], "Deutschlandfunk")
 
     async def test_favorite_is_untouched(self):
         await self.data.refresh(event(station="egoFM"))
