@@ -1,12 +1,12 @@
 # Übergabe für den nächsten Chat
 
-Stand 26.12.2026 · [#30](https://github.com/fischmal/music-screen-api/pull/30) · Pi mit dem Funktionsstand 3443cc2
+Stand 26.12.2026 · [#30](https://github.com/fischmal/music-screen-api/pull/30) · Pi auf 087e9e2 (v1.1.0)
 
 **Ablesung am 19.12. um 15:56 Uhr MEZ.** Nach 73 h 48 min Systemlaufzeit zeigt dmesg weiterhin nur das unten beschriebene Ereignis von 4,16 s. Keine weitere Unterspannung protokolliert. Temperatur 45,1 °C, 214 MiB verfügbar, 54 MiB Swap belegt. Bei erneuten Ereignissen mit demselben Kabel am Anker gegenprüfen.
 
 Der neue Code lief erst am Ende der Messperiode. Zwei Dienststarts um 15:49 und 15:50 Uhr zeigen 2088431. Beide erreichten das Display im ersten Versuch. Der letzte Start setzte die Zähler zurück. Bei Wiedergabe war der Webhook aktiv, eine Meldung und keine erkannte Abweichung bei 138 Abfragen. Das Intervall beträgt bei Wiedergabe 10 s, in Pause 30 s. Senderwechsel und egoFM ohne Platzhalter bestätigt. Nach dem Start wurde das Logo aus dem Cache angezeigt. Die Warnung über abgeschnittene Bilddaten folgte erst beim Hintergrundabruf. Bei korrekter Anzeige den Cache beibehalten.
 
-**Nächster Schritt:** Archiv auf dem Sicherungshost mit [Release-Profil](deploy/BACKUP.md) prüfen und den enthaltenen Commit mit dem Stand auf dem Pi vergleichen.
+**Nächster Schritt:** Stromversorgung weiter beobachten. Sonst ist nichts offen.
 
 **Zwischenstand am 18.12. um 08:12 Uhr MEZ.** Pi auf 0aa0f22, seit 151442,86 s (42 h 04 min) mit kurzem Kabel an der Busch-Jaeger-Steckdose. Der RC 7f2fd96 ergänzt gegenüber dem Pi nur Dokumentation. Kein separater 24-Stunden-Messpunkt gemeldet.
 
@@ -73,6 +73,8 @@ Manuell Spotify normal und schnell wechseln, einen langen Interpreten prüfen, e
 
 ## Sicherung und Übergabe
 
-Letzter gemeldeter Backup-Test nach [#18](https://github.com/fischmal/music-screen-api/pull/18) mit Profilprüfung und 36 Pflichtdateien. Spätere Änderungen einschließlich Webhook und LED auf tatsächliche Abdeckung prüfen. Ein Entpacktest belegt noch keine vollständige Neuinstallation. Weitere Schritte in der [Roadmap](ROADMAP.md).
+**Sicherung am 26.12.2026 um 21:50 Uhr MEZ** nach dem Wechsel auf v1.1.0. SHA256, gzip und Wiederherstellungsprobe von 37 Pflichtdateien sowie das Release-Profil mit Webhook, 800 MHz und LED-Regel bestanden. Archiv `trixie-2026-12-26_21-50-55-t0weaa60`. Der enthaltene Commit wurde nicht gesondert gemeldet. Der erste Versuch brach ab, weil der Sicherungshost den Pi unter dem verwendeten Namen nicht kannte. Nach Hinterlegen des Hostschlüssels lief die Sicherung durch.
+
+Eine neue Sicherung ist erst nach Änderungen am Pi nötig. Ein Entpacktest belegt noch keine vollständige Neuinstallation. Weitere Schritte in der [Roadmap](ROADMAP.md).
 
 Für den nächsten Eintrag genügen Datum, Commit auf dem Pi, Laufzeit, Profil, Beobachtung, offene Abweichung und Folgeschritt. Den letzten bestätigten Stand bis zu einer neuen Messung beibehalten.

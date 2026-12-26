@@ -4,9 +4,12 @@ Stand 26.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise]
 
 ## Nächste Schritte in Reihenfolge
 
-1. **Offen · Sicherung.** Auf dem Sicherungshost die [Archivprüfung](deploy/BACKUP.md) mit `--require-release-profile` ausführen und die enthaltenen Commits dokumentieren.
-2. **Vorbereitet · v1.1.0.** Radiosender aus Home Assistant mit den [Release Notes](CHANGELOG.md) veröffentlichen. v1.0.0 ist seit 19.12.2026 veröffentlicht.
-3. **Beobachten · Stromversorgung.** Nach 73 h 48 min Systemlaufzeit ein Ereignis von 4,16 s. Bei Wiederholung mit demselben Kabel am Anker vergleichen. [Messwerte und Sichtprüfung](HANDOVER.md) · [Code-Review](deploy/PR24.md)
+1. **Beobachten · Stromversorgung.** Nach 73 h 48 min Systemlaufzeit ein Ereignis von 4,16 s. Bei Wiederholung mit demselben Kabel am Anker vergleichen. [Messwerte und Sichtprüfung](HANDOVER.md) · [Code-Review](deploy/PR24.md)
+
+## Abgeschlossen am 26.12.2026
+
+- [v1.1.0](https://github.com/fischmal/music-screen-api/releases/tag/v1.1.0) auf Commit 087e9e2 veröffentlicht, Pi auf demselben Stand
+- Sicherung mit `--require-release-profile` erfolgreich, 37 Pflichtdateien geprüft. [Details](HANDOVER.md)
 
 ## Ideen ohne Umsetzungsauftrag
 
