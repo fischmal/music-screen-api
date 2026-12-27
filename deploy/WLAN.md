@@ -4,7 +4,7 @@ Der Dienst `sonos-wlan-check` prüft jede Minute, ob der Pi den Router erreicht.
 
 Ein Eintrag im Journal entsteht nur bei Dienststart, Ausfall, Versuch und Rückkehr. Bei einem Ausfall stehen dort auch Signal, WLAN-Stromsparmodus und Spannungsstatus. Antwortet der Router grundsätzlich nicht auf Ping, löst nur eine fehlende Netzwerkroute einen Versuch aus.
 
-Nicht abgedeckt sind ein eingefrorener Pi und ein WLAN-Chip, der erst nach Stromtrennung wieder reagiert. Eine Neuverbindung kann den vorübergehend geänderten WLAN-Stromsparmodus zurücksetzen.
+Nicht abgedeckt sind ein eingefrorener Pi und ein WLAN-Chip, der erst nach Stromtrennung wieder reagiert. Eine Neuverbindung kann den vorübergehend geänderten WLAN-Stromsparmodus zurücksetzen. Beim Gerätetest am 27.12. blieb er erhalten.
 
 ## Einrichten auf dem Pi
 

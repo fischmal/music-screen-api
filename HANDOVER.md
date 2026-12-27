@@ -58,7 +58,7 @@ Nach Angabe des Betreibers lief die Anlage über drei Jahre ohne beobachtete wei
 - WLAN-Stromsparen danach **vorübergehend** mit `iw` abgeschaltet und als `off` abgelesen. Gilt höchstens bis zum nächsten Neustart, eine Neuverbindung kann es ebenfalls zurücksetzen.
 - Die PWR-LED leuchtete nach dem Neustart (`brightness` 255, Trigger `none`), obwohl der CPU-Dienst ohne gemeldeten Fehler durchlief. Ursache offen. Manuell mit 0 wieder abgeschaltet. Nach dem nächsten Neustart prüfen.
 
-**Vorbereitet, noch nicht auf dem Pi erprobt:** [automatische WLAN-Wiederverbindung](deploy/WLAN.md). Mit simulierten Netzwerkbefehlen getestet. Sie greift nur bei einem Ausfall ein und verändert den Versuch mit dem Stromsparmodus im Normalbetrieb nicht.
+**Gerätetest der [WLAN-Wiederverbindung](deploy/WLAN.md) am 27.12. bestanden** (Branch `feat/wlan-wiederverbindung`, fd00222). Dienst seit 12:45 Uhr aktiv. Nach absichtlicher Trennung mit `nmcli` meldete er um 12:52:44 Uhr den Ausfall, baute um 12:56:45 Uhr neu auf und war um 12:58:02 Uhr wieder erreichbar. Danach −34 dBm, WLAN-Stromsparen blieb `off`. Belegt ist nur die Erholung nach einer Trennung per Software. Ob der Dienst bei einem Ausfall wie um 06:12 Uhr hilft, zeigt erst der nächste Fall. Ob das Display dabei selbstständig zurückkehrte, ist nicht gemeldet. Der Dienst bleibt eingerichtet.
 
 ### Fortsetzung mit Claude
 
