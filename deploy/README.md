@@ -160,6 +160,10 @@ internen Tk-Versuche. Zeitliche Nähe zu Unterspannung beweist keine Ursache.
 
 [CPU-Limit beim Booten, optionale Dienste und Rücknahme](ECO.md)
 
+## Optionale WLAN-Wiederverbindung
+
+[Prüfdienst, Test und Rücknahme](WLAN.md)
+
 ## Standby bei Ausfall der Sonos-API
 
 Bei bis zu fünf aufeinanderfolgenden fehlgeschlagenen Statusabfragen

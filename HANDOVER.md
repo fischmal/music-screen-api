@@ -51,6 +51,15 @@ Im Dezember blieben die ersten 180 s mit kurzem Kabel an beiden Versorgungen ohn
 
 Nach Angabe des Betreibers lief die Anlage über drei Jahre ohne beobachtete weitreichende Folgen. Am 14.12. wurden auf der früheren Installation in 24 Stunden 1.673 Unterspannungsmeldungen und rund 221 Minuten Unterspannung erfasst, auch nachts bei ausgeschalteter Anzeige. Für die gesamten drei Jahre liegt keine durchgehende Messreihe vor. Das Risiko von [Instabilität und Speicherschäden](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#power-supply-warnings) bleibt bestehen. Spannungswarnungen weiter erfassen.
 
+### Ablesung am 27.12. um 12:29 Uhr MEZ
+
+- Seit 49 min in Betrieb, dieselben drei Spannungseinbrüche aus der ersten Minute, danach keine weiteren. WLAN 5 GHz, −37 dBm, Stromsparen an.
+- Das dauerhafte Journal arbeitet. Der vorherige Start ist nach dem Neustart um 11:40 Uhr weiter lesbar.
+- WLAN-Stromsparen danach **vorübergehend** mit `iw` abgeschaltet und als `off` abgelesen. Gilt höchstens bis zum nächsten Neustart, eine Neuverbindung kann es ebenfalls zurücksetzen.
+- Die PWR-LED leuchtete nach dem Neustart (`brightness` 255, Trigger `none`), obwohl der CPU-Dienst ohne gemeldeten Fehler durchlief. Ursache offen. Manuell mit 0 wieder abgeschaltet. Nach dem nächsten Neustart prüfen.
+
+**Gerätetest der [WLAN-Wiederverbindung](deploy/WLAN.md) am 27.12. bestanden** (Branch `feat/wlan-wiederverbindung`, fd00222). Dienst seit 12:45 Uhr aktiv. Nach absichtlicher Trennung mit `nmcli` meldete er um 12:52:44 Uhr den Ausfall, baute um 12:56:45 Uhr neu auf und war um 12:58:02 Uhr wieder erreichbar. Danach −34 dBm, WLAN-Stromsparen blieb `off`. Belegt ist nur die Erholung nach einer Trennung per Software. Ob der Dienst bei einem Ausfall wie um 06:12 Uhr hilft, zeigt erst der nächste Fall. Ob das Display dabei selbstständig zurückkehrte, ist nicht gemeldet. Der Dienst bleibt eingerichtet.
+
 ### Fortsetzung mit Claude
 
 **Ziel** ist, die WLAN-Erreichbarkeit und die selbstständige Rückkehr der Anzeige zu prüfen. Die folgenden Schritte sind Vorschläge. Bisher wurde für die Ausfalldiagnose nur die dauerhafte Journalführung als umgesetzt gemeldet.

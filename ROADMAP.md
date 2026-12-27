@@ -5,7 +5,8 @@ Stand 27.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise]
 ## Nächste Schritte in Reihenfolge
 
 1. **Ausgangslage dokumentieren.** Hardware unverändert lassen. Am 27.12. bei zwei Starts je drei Einbrüche mit 35,35 s und 29,12 s. Für den WLAN-Ausfall um 06:12 Uhr fehlen Spannungsdaten. [Messwerte und Rahmen](HANDOVER.md#ausfall-am-27122026)
-2. **WLAN-Erreichbarkeit prüfen.** Journal und aktuellen WLAN-Modus prüfen. Als einzelnen reversiblen Versuch WLAN-Stromsparen vorübergehend deaktivieren und eine mögliche Wiederanmeldung beobachten. Umsetzung offen. [Ablauf und Rückweg](HANDOVER.md#fortsetzung-mit-claude)
+2. **WLAN-Erreichbarkeit prüfen.** Stromsparen ist seit 27.12. vorübergehend aus, Beobachtung läuft. [Ablesung](HANDOVER.md#ablesung-am-2712-um-1229-uhr-mez)
+3. **WLAN-Wiederverbindung beobachten.** Gerätetest am 27.12. bestanden, Dienst aktiv. Beim nächsten Ausfall `sudo journalctl -u sonos-wlan-check.service` auswerten. [Ablauf und Rückweg](deploy/WLAN.md)
 
 ## Abgeschlossen am 26.12.2026
 

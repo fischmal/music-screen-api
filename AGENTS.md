@@ -6,7 +6,7 @@ Gilt für den gesamten Fork. Ziel ist ein eigenständig laufendes Sonos-Display 
 
 1. Lies [Übergabe](HANDOVER.md) und [Roadmap](ROADMAP.md). Prüfe anschließend den aktuellen Stand von `master`, offene PRs, CI und lokale Änderungen. Bei Abweichungen zwischen GitHub und Pi beide Stände getrennt benennen.
 2. Kläre aus der aktuellen Anfrage, welcher Schritt gewünscht ist. Bei „weiter“ den ersten offenen Punkt prüfen. Bei „#N starten“ zuerst prüfen, ob Nummer und Thema bereits vergeben sind. GitHub vergibt die Nummer.
-3. Nutze [Betrieb](deploy/README.md), [Eco](deploy/ECO.md), [Performance](deploy/PERFORMANCE.md) und [Backup](deploy/BACKUP.md) für die genauen Verfahren. Die ältere Haupt-README beschreibt auch andere Geräte und Startarten.
+3. Nutze [Betrieb](deploy/README.md), [Eco](deploy/ECO.md), [WLAN](deploy/WLAN.md), [Performance](deploy/PERFORMANCE.md) und [Backup](deploy/BACKUP.md) für die genauen Verfahren. Die ältere Haupt-README beschreibt auch andere Geräte und Startarten.
 
 ## Architektur und bewusste Entscheidungen
 
@@ -15,6 +15,7 @@ Gilt für den gesamten Fork. Ziel ist ein eigenständig laufendes Sonos-Display 
 - `music_covers.py` und `radio_logos.py` trennen Musik und Radio. Cover anhand der Quelle zuordnen. Defekte Bilder verwerfen. Ein Wechsel der Radiometadaten allein soll keinen erneuten Logoabruf erzwingen. Cache und Speicher begrenzen.
 - `radio_stations.py` erkennt Radiosender, die ohne Namen bei Sonos ankommen, etwa aus der Radiosuche in Home Assistant. Dort liegt nur die Stream-Adresse vor. Reihenfolge: Name von Sonos, lokaler Zwischenspeicher, Radio Browser, Name aus dem Stream (`icy-name`), sonst „Radio“. Sonos-Favoriten behalten Vorrang und lösen keine Abfrage aus. Die Suche läuft im Hintergrund und darf die Anzeige nicht blockieren. Radio Browser ist ein externer Dienst und darf ausfallen. Adressen im Heimnetz oder mit Zugangsdaten nie dorthin senden und Logos nur von öffentlichen Adressen laden.
 - `display_controller.py`, `text_layout.py` und `hyperpixel_backlight.py` betreffen Tk, Text und Beleuchtung. Interpret aus der Entfernung lesbar halten, Gastnamen sinnvoll umbrechen und Album auch bei identischem Titel behalten. Auf dem Zielgerät sysfs als normaler Benutzer verwenden.
+- `deploy/wlan-check.sh` ist ein optionaler, von der Anzeige unabhängiger Systemdienst mit Rootrechten. Er läuft als Kopie unter `/usr/local/sbin`, baut nur das WLAN neu auf und startet den Pi nie neu. Änderungen wirken erst nach `deploy/wlan.py --apply`. Einträge im Normalbetrieb vermeiden, das Journal liegt auf der SD-Karte.
 - Konfiguration, Zugangsdaten, Rohprotokolle, private Netzwerkdaten und Archive lokal halten. Nur die Vorlage für Einstellungen versionieren. Bestehende Profile und Rücknahmeoptionen bei Änderungen erhalten.
 
 ## Änderungen und Abschluss
