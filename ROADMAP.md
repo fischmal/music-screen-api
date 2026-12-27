@@ -4,8 +4,8 @@ Stand 27.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise]
 
 ## Nächste Schritte in Reihenfolge
 
-1. **Klären · Stromversorgung.** Am 27.12. bei zwei Starts je drei Einbrüche mit 35,35 s und 29,12 s, obwohl alle Stromsparmaßnahmen aktiv sind. Als Nächstes mit demselben kurzen Kabel am Anker vergleichen. [Messwerte und Ablauf](HANDOVER.md)
-2. **Klären · WLAN-Verlust.** Am 27.12. um 06:12 Uhr aus dem Netz verschwunden, erst nach Stromtrennung wieder da. Nach dem Netzteilvergleich WLAN-Stromsparen abschalten und beobachten. [Belege und offene Fragen](HANDOVER.md)
+1. **Ausgangslage dokumentieren.** Hardware unverändert lassen. Am 27.12. bei zwei Starts je drei Einbrüche mit 35,35 s und 29,12 s. Für den WLAN-Ausfall um 06:12 Uhr fehlen Spannungsdaten. [Messwerte und Rahmen](HANDOVER.md#ausfall-am-27122026)
+2. **WLAN-Erreichbarkeit prüfen.** Journal und aktuellen WLAN-Modus prüfen. Als einzelnen reversiblen Versuch WLAN-Stromsparen vorübergehend deaktivieren und eine mögliche Wiederanmeldung beobachten. Umsetzung offen. [Ablauf und Rückweg](HANDOVER.md#fortsetzung-mit-claude)
 
 ## Abgeschlossen am 26.12.2026
 
