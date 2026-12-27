@@ -40,11 +40,13 @@ reconnect() {
     echo "Kein Netz seit $fails Prüfungen, WLAN wird neu aufgebaut"
     state
     # Never stop between off and on, NetworkManager would remember "off".
-    trap '' TERM INT
+    stop=0
+    trap 'stop=1' TERM INT
     nmcli radio wifi off
     sleep 3
     nmcli radio wifi on
     trap 'exit 0' TERM INT
+    [ "$stop" -eq 0 ] || exit 0
     sleep "$PAUSE"
     if [ -n "$uuid" ]; then
         nmcli --wait 45 connection up uuid "$uuid" >/dev/null 2>&1 ||
