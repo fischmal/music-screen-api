@@ -1,10 +1,11 @@
 # Roadmap des Sonos-Displays
 
-Stand 26.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise](AGENTS.md)
+Stand 27.12.2026 · [Betriebsstand und Messungen](HANDOVER.md) · [Arbeitsweise](AGENTS.md)
 
 ## Nächste Schritte in Reihenfolge
 
-1. **Beobachten · Stromversorgung.** Nach 73 h 48 min Systemlaufzeit ein Ereignis von 4,16 s. Bei Wiederholung mit demselben Kabel am Anker vergleichen. [Messwerte und Sichtprüfung](HANDOVER.md) · [Code-Review](deploy/PR24.md)
+1. **Klären · Stromversorgung.** Am 27.12. bei zwei Starts je drei Einbrüche mit 35,35 s und 29,12 s, obwohl alle Stromsparmaßnahmen aktiv sind. Als Nächstes mit demselben kurzen Kabel am Anker vergleichen. [Messwerte und Ablauf](HANDOVER.md)
+2. **Klären · WLAN-Verlust.** Am 27.12. um 06:12 Uhr aus dem Netz verschwunden, erst nach Stromtrennung wieder da. Nach dem Netzteilvergleich WLAN-Stromsparen abschalten und beobachten. [Belege und offene Fragen](HANDOVER.md)
 
 ## Abgeschlossen am 26.12.2026
 
