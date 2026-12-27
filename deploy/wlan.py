@@ -24,6 +24,7 @@ After=NetworkManager.service
 ExecStart={SCRIPT}
 Restart=always
 RestartSec=30
+KillMode=mixed
 NoNewPrivileges=yes
 
 [Install]
